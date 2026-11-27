@@ -4,7 +4,8 @@ import cms.user.security.UserHttpProblems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -17,9 +18,10 @@ class UserApiRequestErrors {
         this.problems = problems;
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    void invalidRequest(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        problems.write(request, response, 400, "SYS_INVALID_REQUEST");
+    @ExceptionHandler(DataAccessException.class)
+    void persistenceFailure(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        LoggerFactory.getLogger(UserApiRequestErrors.class).warn("User persistence operation failed");
+        problems.write(request, response, 500, "SYS_INTERNAL_ERROR");
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

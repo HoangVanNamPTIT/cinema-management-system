@@ -36,16 +36,18 @@ public class UserHttpProblems {
 
     public void write(HttpServletRequest request, HttpServletResponse response, int status, String code)
             throws IOException {
-        String correlationId = request.getHeader("X-Correlation-ID");
-        if (correlationId == null || !CORRELATION_ID.matcher(correlationId).matches()) {
-            correlationId = UUID.randomUUID().toString();
-        }
+        String correlationId = correlationId(request);
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setHeader("X-Correlation-ID", correlationId);
         json.writeValue(response.getOutputStream(), new Problem("about:blank",
                 HttpStatus.valueOf(status).getReasonPhrase(), status, "Request could not be completed.",
                 request.getRequestURI(), code, Instant.now().truncatedTo(ChronoUnit.MICROS).toString(), correlationId));
+    }
+
+    public String correlationId(HttpServletRequest request) {
+        String value = request.getHeader("X-Correlation-ID");
+        return value != null && CORRELATION_ID.matcher(value).matches() ? value : UUID.randomUUID().toString();
     }
 
     private static boolean expired(Throwable failure) {

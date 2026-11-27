@@ -19,3 +19,7 @@ spring:
       hibernate.jdbc.time_zone: UTC
 server:
   port: 8081
+logging:
+  level:
+    # MySQL duplicate-key diagnostics can include the submitted email address.
+    org.hibernate.orm.jdbc.error: OFF

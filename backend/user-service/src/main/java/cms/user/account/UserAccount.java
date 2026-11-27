@@ -45,6 +45,31 @@ public class UserAccount {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    static UserAccount customer(String email, String passwordHash, String fullName, String phoneNumber,
+                                Instant createdAt) {
+        var account = new UserAccount();
+        account.email = email;
+        account.passwordHash = passwordHash;
+        account.fullName = fullName;
+        account.phoneNumber = phoneNumber;
+        account.role = Role.CUSTOMER;
+        account.createdAt = createdAt;
+        account.updatedAt = createdAt;
+        return account;
+    }
+
+    String phoneNumber() {
+        return phoneNumber;
+    }
+
+    Instant createdAt() {
+        return createdAt;
+    }
+
+    Instant updatedAt() {
+        return updatedAt;
+    }
+
     Long id() {
         return id;
     }
