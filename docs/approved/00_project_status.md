@@ -1,5 +1,8 @@
 # Project Sources — Consolidated edition
 
+## Task & State Management v1.0 — Approved (2026-11-27)
+TSM-DEC01–10 approved; see AGENTS.md for the ten policies. Two repository-only operational files initialized: docs/execution/ACTIVE_HANDOFF.md and docs/execution/EXECUTION_STATE.md. No active handoff, no execution authorization. CE-SYNC: GitHub main 208e2b6bc21ad7b7f4e094dc532c2b9b7e3f5fcb and two-document diff verified; step 3 Completed with Conditions. Project Sources byte equality and local working tree remain unverified. Step 4 amendment prepared; synchronization and operational validation pending. No new technical PASS; all inherited conditions retained. Next: verify TSM synchronization, then seek approval for Automated Verification. ENV-PREFLIGHT-01 remains a separately authorized read-only candidate. Implementation and phase 8 Not Started; 0/45 packages authorized.
+
 ## Context Engineering v1.0 — Approved (2026-11-27)
 CE-DEC01 Lean Context Engineering; CE-DEC02 four context layers; CE-DEC03 task/contract ID routing; CE-DEC04 progressive loading; CE-DEC05 baseline-aware reuse; CE-DEC06 short handoff-referencing prompts; CE-DEC07 no RAG/vector database/custom indexing; CE-DEC08 use AGENTS.md, no separate context document. Operational rules in AGENTS.md.
 

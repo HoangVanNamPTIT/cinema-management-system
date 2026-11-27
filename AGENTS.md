@@ -65,3 +65,11 @@ CE-DEC01–08 approved by user on 2026-11-27. Apply lean, four-layer context rou
 - Do not duplicate approved documents in prompts or generated summaries. Reference authoritative paths and IDs.
 - Preserve execution state and evidence across sessions. Revalidate affected context after baseline changes.
 - Missing or conflicting context blocks affected work. Context efficiency never overrides authorization, prerequisites or verification.
+
+## Task & State Management v1.0 — Approved (2026-11-27)
+TSM-DEC01 file-based management; TSM-DEC02 WBS authoritative for tasks/dependencies; TSM-DEC03 one active handoff; TSM-DEC04 persistent execution state; TSM-DEC05 select eligible authorized work; TSM-DEC06 preserve WBS lifecycle/DoD; TSM-DEC07 checkpoint updates; TSM-DEC08 authorized GitHub synchronization; TSM-DEC09 no duplicated WBS or separate task system; TSM-DEC10 separate assignment, execution and acceptance.
+
+- Read `docs/execution/ACTIVE_HANDOFF.md` and `docs/execution/EXECUTION_STATE.md` before execution or resume. Validate authorization, baseline, dependencies and SIC per slice. State is not authorization; never self-edit the handoff to expand permissions.
+- Use WBS IDs and lifecycle: Not Started, Ready, In Progress, Implemented, Under Verification, Completed; Blocked as applicable; non-code tasks skip Implemented. Preserve DoD and distinguish implementation, verification and owner acceptance.
+- Track only activated or changed tasks. Record slice/task IDs, status, dependencies/blockers, evidence paths, revisions/PR, review, repair attempts and next eligible candidate. Update at slice start/end, blocker, session end and review; batch task updates at checkpoints. State changes require authorized file scope; commit/push only when expressly authorized.
+- Resume only after reconciling state with actual working tree, evidence and valid handoff. Stop affected work on discrepancies; independent eligible authorized work may continue. No automatic next increment or self-acceptance. Operational files stay in repository, not Project Sources.
