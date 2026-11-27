@@ -1,0 +1,56 @@
+/CMS_repository_bootstrap.zip
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.envrc
+.npmrc.local
+settings.local.xml
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Maven and Node.js
+target/
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Logs and runtime data
+*.log
+*.log.*
+*.pid
+logs/
+runtime/
+.tmp/
+tmp/
+
+# IDE and machine-specific files
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Personal data and database dumps
+personal-data/
+pii/
+dumps/
+*.dump
+*.dump.*
+*.sql.gz
+*.sql.bz2
+*.sql.xz
+*.sql.zip

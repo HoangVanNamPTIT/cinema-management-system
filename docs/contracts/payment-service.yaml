@@ -1,0 +1,972 @@
+openapi: 3.1.0
+info:
+  title: CMS Payment Service API
+  version: 1.0-am07a-review
+  description: Candidate; Approved with Conditions source baseline; release and runtime validation pending.
+servers:
+- url: https://gateway.example.invalid
+  description: Illustrative only
+paths:
+  /api/v1/payment-transactions/{transactionId}:
+    get:
+      x-api-id: API-PS-AUTH-01
+      operationId: getPersonalPaymentTransaction
+      description: 'Owner only including ADMIN personal; absent/nonowner 404; SUCCESS does not imply confirmed booking.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema: &id001
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentTransactionResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: PS_TRANSACTION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - PS_TRANSACTION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: AUTHENTICATED/PERSONAL
+  /api/v1/admin/payment-transactions:
+    get:
+      x-api-id: API-PS-ADM-01
+      operationId: getAdminPaymentTransactions
+      description: 'ADMIN only; local read; acceptedAt/id same direction; no filters.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - acceptedAt,desc
+          - acceptedAt,asc
+          default: acceptedAt,desc
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPaymentTransactionPage'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: ADMIN
+  /api/v1/admin/payment-transactions/{transactionId}:
+    get:
+      x-api-id: API-PS-ADM-02
+      operationId: getAdminPaymentTransaction
+      description: 'ADMIN only; local read.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema: *id001
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPaymentTransactionResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: PS_TRANSACTION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - PS_TRANSACTION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: ADMIN
+  /internal/v1/payment-transactions:
+    post:
+      x-api-id: API-PS-INT-01
+      operationId: executePayment
+      description: 'Booking only CB03; immutable context existing first; PS-01 commit PENDING before PS-02; 200 terminal,
+        202 durable PENDING; unique attempt/reserved order; rollback reread; terminal immutable.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentTransactionInternalResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '202':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentTransactionInternalResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: PS_PAYMENT_CONTEXT_MISMATCH, PS_ORDER_PAYMENT_RESERVED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - PS_PAYMENT_CONTEXT_MISMATCH
+                      - PS_ORDER_PAYMENT_RESERVED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutePaymentInternalRequest'
+      x-access-contract: SVC-C03
+  /internal/v1/payment-transactions/by-attempt/{paymentAttemptId}:
+    get:
+      x-api-id: API-PS-INT-02
+      operationId: getPaymentByAttempt
+      description: 'Booking only CB04; read-only; any persisted status; 404 not definitive failure.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: paymentAttemptId
+        in: path
+        required: true
+        schema: *id001
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentTransactionInternalResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: PS_TRANSACTION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - PS_TRANSACTION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      x-access-contract: SVC-C03
+components:
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        timestamp: &id003
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$
+        correlationId: *id001
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+              message:
+                type: string
+            required:
+            - field
+            - code
+            - message
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - code
+      - timestamp
+      - correlationId
+    ExecutePaymentInternalRequest:
+      type: object
+      properties:
+        paymentAttemptId: *id001
+        orderId: &id002
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9223372036854775807
+        userId: *id002
+        amount: *id002
+        simulationOutcome: &id004
+          type: string
+          enum:
+          - SUCCESS
+          - FAILED
+        bookingAcceptedAt: *id003
+      required:
+      - paymentAttemptId
+      - orderId
+      - userId
+      - amount
+      - simulationOutcome
+      - bookingAcceptedAt
+      additionalProperties: false
+    PaymentTransactionInternalResponse:
+      type: object
+      properties:
+        paymentAttemptId: *id001
+        orderId: *id002
+        userId: *id002
+        amount: *id002
+        simulationOutcome: *id004
+        bookingAcceptedAt: *id003
+        transactionId: *id001
+        status: &id005
+          type: string
+          enum:
+          - PENDING
+          - SUCCESS
+          - FAILED
+        acceptedAt: *id003
+        completedAt:
+          anyOf:
+          - *id003
+          - type: 'null'
+      required:
+      - paymentAttemptId
+      - orderId
+      - userId
+      - amount
+      - simulationOutcome
+      - bookingAcceptedAt
+      - transactionId
+      - status
+      - acceptedAt
+      - completedAt
+      allOf:
+      - if:
+          properties:
+            status:
+              const: PENDING
+          required:
+          - status
+        then:
+          properties:
+            completedAt:
+              type: 'null'
+        else:
+          properties:
+            completedAt:
+              type: string
+      - if:
+          properties:
+            status:
+              const: SUCCESS
+          required:
+          - status
+        then:
+          properties:
+            simulationOutcome:
+              const: SUCCESS
+      - if:
+          properties:
+            status:
+              const: FAILED
+          required:
+          - status
+        then:
+          properties:
+            simulationOutcome:
+              const: FAILED
+    PaymentTransactionResponse:
+      type: object
+      properties:
+        id: *id001
+        orderId: *id002
+        amount: *id002
+        status: *id005
+        acceptedAt: *id003
+        completedAt: &id006
+          anyOf:
+          - *id003
+          - type: 'null'
+      required:
+      - id
+      - orderId
+      - amount
+      - status
+      - acceptedAt
+      - completedAt
+      allOf:
+      - if:
+          properties:
+            status:
+              const: PENDING
+          required:
+          - status
+        then:
+          properties:
+            completedAt:
+              type: 'null'
+        else:
+          properties:
+            completedAt:
+              type: string
+    AdminPaymentTransactionResponse:
+      type: object
+      properties:
+        id: *id001
+        orderId: *id002
+        amount: *id002
+        status: *id005
+        acceptedAt: *id003
+        completedAt: *id006
+        userId: *id002
+        paymentAttemptId: *id001
+        simulationOutcome: *id004
+        bookingAcceptedAt: *id003
+      required:
+      - id
+      - orderId
+      - amount
+      - status
+      - acceptedAt
+      - completedAt
+      - userId
+      - paymentAttemptId
+      - simulationOutcome
+      - bookingAcceptedAt
+      allOf:
+      - if:
+          properties:
+            status:
+              const: PENDING
+          required:
+          - status
+        then:
+          properties:
+            completedAt:
+              type: 'null'
+        else:
+          properties:
+            completedAt:
+              type: string
+    AdminPaymentTransactionPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminPaymentTransactionResponse'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceAuth:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+x-amendment: AM-07A; targeted application, consistency review pending
+x-baseline-version: 0.11-rc2
+x-approved-amendment-contracts:
+  '07': 'REC-DEC01–08, CMP05: Observation enum PENDING,SUCCESS,FAILED,NOT_FOUND,TIMEOUT,CONNECTION_ERROR,CIRCUIT_OPEN,REMOTE_ERROR,AUTH_ERROR,CONTEXT_MISMATCH,RESERVED_CONFLICT,INVALID_RESPONSE,BUDGET_EXHAUSTED.
+    Not payment status. Query first max one GET CB04 and one conditional POST CB03 per attempt/cycle. Only authoritative PS_TRANSACTION_NOT_FOUND
+    permits replay with durable PROCESSING, protected seats/order, immutable context, no known transaction ID/conflict, budget
+    and CB permission; re-read local state, no HTTP under lock. Known ID+NOT_FOUND context mismatch, no replay. Initial BK05
+    may POST once. Postadmission independent of expiry/start/cancel; no new attempt. Valid terminal result BK06/07 atomic,
+    late success historical confirmed BOOKED invalid ticket; failure cancel/expire/release or pending retain. BK05/PS01 due=accepted+5s,
+    count0, last NULL; unresolved due nonnull, terminal due NULL. BK14 records final observation, DB last_checked_at, count+1,
+    next due backoff; PS03 analogous last_processing_at/count; terminal race no-op. Fixed delay5s, backoff5/10/20/30s, batches10
+    WRK02/20 WRK04 sequential, due order due,id; benchmark before claims. No forced FAILED/release by age/count; metadata
+    edge cases remain restricted.'
+  08: 'SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path. Independent
+    static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+    no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+    RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401 SYS_AUTHENTICATION_REQUIRED,
+    403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted sender durable admission and receiver
+    local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only; secure channel untrusted network.'
+  09: 'GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders Booking
+    route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before idempotency
+    replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal headers. Stateless
+    same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+  '11': 'CMP-DEC01–08: UTC Instant/DATETIME(6), RFC3339 Z max six fractional digits for durable context; reject excess precision,
+    canonical lowercase UUID, checked signed int64 VND arithmetic, lossless frontend integers. Align Booking seat row/column
+    max int32, seatCode max20 pattern ^[A-Z]+[1-9][0-9]*$, movieTitle255 roomName100; ProblemDetail status400–599. Payment
+    terminal status equals simulationOutcome. Historical 5.9 limits, exact collation, archive identity, DBH/APID missing originals
+    remain restrictions. Targeted supersession not historical recovery.'

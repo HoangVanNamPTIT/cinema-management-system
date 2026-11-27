@@ -1,0 +1,1577 @@
+openapi: 3.1.0
+info:
+  title: CMS User Service API
+  version: 1.0-am07a-review
+  description: 'Pending approval. Sources: 6.4 v0.4.1 Final Review and Appendix A; 6.2 APIS-01–20; 6.3 inventory; approved
+    6.11.1. Gateway details inherited conditionally from 6.10; exact source pending. All API-ISSUE-01–68 and baseline blockers
+    retained. Deferred change password excluded. int64 JS compatibility, login limits, Unicode/collation and pagination maximum
+    pending. No runtime verification.'
+servers:
+- url: /
+  description: Gateway origin (relative placeholder; deployment URL TBD).
+paths:
+  /api/v1/auth/register:
+    post:
+      x-api-id: API-US-PUB-01
+      operationId: registerUser
+      summary: Register account
+      description: 'Public. Server assigns CUSTOMER; BCrypt; unique normalized email; DB-TX-F-US-01. No automatic login. Supplied
+        invalid or expired JWT is rejected.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      tags:
+      - Authentication
+      security:
+      - {}
+      - bearerAuth: []
+      responses:
+        '201':
+          description: Created
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+              example: &id006
+                id: 101
+                email: customer@example.com
+                fullName: Nguyen Van A
+                role: CUSTOMER
+                phoneNumber: null
+                createdAt: '2026-11-26T10:00:00.000000Z'
+                updatedAt: '2026-11-26T10:00:00.000000Z'
+        '400':
+          description: 'Possible codes: SYS_VALIDATION_FAILED, SYS_INVALID_REQUEST'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 400
+                    code:
+                      enum: &id001
+                      - SYS_VALIDATION_FAILED
+                      - SYS_INVALID_REQUEST
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: SYS_VALIDATION_FAILED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '401':
+          description: 'Possible codes: SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+              example:
+                type: about:blank
+                title: Unauthorized
+                status: 401
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: SYS_INVALID_TOKEN
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '409':
+          description: 'Possible codes: US_EMAIL_ALREADY_EXISTS'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - US_EMAIL_ALREADY_EXISTS
+              example:
+                type: about:blank
+                title: Conflict
+                status: 409
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: US_EMAIL_ALREADY_EXISTS
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '415':
+          description: 'Possible codes: SYS_UNSUPPORTED_MEDIA_TYPE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+              example:
+                type: about:blank
+                title: Unsupported Media Type
+                status: 415
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: SYS_UNSUPPORTED_MEDIA_TYPE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '500':
+          description: 'Possible codes: SYS_INTERNAL_ERROR'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 500
+                    code:
+                      enum: &id002
+                      - SYS_INTERNAL_ERROR
+              example:
+                type: about:blank
+                title: Internal Server Error
+                status: 500
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: SYS_INTERNAL_ERROR
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '502':
+          description: 'Possible codes: GW_BAD_UPSTREAM_RESPONSE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 502
+                    code:
+                      enum: &id003
+                      - GW_BAD_UPSTREAM_RESPONSE
+              example:
+                type: about:blank
+                title: Bad Gateway
+                status: 502
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: GW_BAD_UPSTREAM_RESPONSE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '503':
+          description: 'Possible codes: SYS_DEPENDENCY_UNAVAILABLE, GW_UPSTREAM_UNAVAILABLE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 503
+                    code:
+                      enum: &id004
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - GW_UPSTREAM_UNAVAILABLE
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: SYS_DEPENDENCY_UNAVAILABLE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '504':
+          description: 'Possible codes: GW_UPSTREAM_TIMEOUT'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 504
+                    code:
+                      enum: &id005
+                      - GW_UPSTREAM_TIMEOUT
+              example:
+                type: about:blank
+                title: Gateway Timeout
+                status: 504
+                detail: Request could not be completed.
+                instance: /api/v1/auth/register
+                code: GW_UPSTREAM_TIMEOUT
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: customer@example.com
+              password: ExamplePassword123
+              fullName: Nguyen Van A
+      x-access-contract: PUBLIC
+    parameters:
+    - $ref: '#/components/parameters/CorrelationId'
+  /api/v1/auth/login:
+    post:
+      x-api-id: API-US-PUB-02
+      operationId: loginUser
+      summary: Authenticate user
+      description: 'Public. Normalize email, BCrypt verification; generic invalid credentials; RS256 JWT, TTL 1800 seconds.
+        Supplied invalid or expired JWT is rejected.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      tags:
+      - Authentication
+      security:
+      - {}
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+              description: Token response must not be stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                accessToken: <signed-jwt>
+                tokenType: Bearer
+                expiresIn: 1800
+                user:
+                  id: 101
+                  email: customer@example.com
+                  fullName: Nguyen Van A
+                  role: CUSTOMER
+        '400':
+          description: 'Possible codes: SYS_VALIDATION_FAILED, SYS_INVALID_REQUEST'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 400
+                    code:
+                      enum: *id001
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Request could not be completed.
+                instance: /api/v1/auth/login
+                code: SYS_VALIDATION_FAILED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '401':
+          description: 'Possible codes: US_INVALID_CREDENTIALS, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - US_INVALID_CREDENTIALS
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+              example:
+                type: about:blank
+                title: Unauthorized
+                status: 401
+                detail: Request could not be completed.
+                instance: /api/v1/auth/login
+                code: US_INVALID_CREDENTIALS
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '415':
+          description: 'Possible codes: SYS_UNSUPPORTED_MEDIA_TYPE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+              example:
+                type: about:blank
+                title: Unsupported Media Type
+                status: 415
+                detail: Request could not be completed.
+                instance: /api/v1/auth/login
+                code: SYS_UNSUPPORTED_MEDIA_TYPE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '500':
+          description: 'Possible codes: SYS_INTERNAL_ERROR'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 500
+                    code:
+                      enum: *id002
+              example:
+                type: about:blank
+                title: Internal Server Error
+                status: 500
+                detail: Request could not be completed.
+                instance: /api/v1/auth/login
+                code: SYS_INTERNAL_ERROR
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '502':
+          description: 'Possible codes: GW_BAD_UPSTREAM_RESPONSE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 502
+                    code:
+                      enum: *id003
+              example:
+                type: about:blank
+                title: Bad Gateway
+                status: 502
+                detail: Request could not be completed.
+                instance: /api/v1/auth/login
+                code: GW_BAD_UPSTREAM_RESPONSE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '503':
+          description: 'Possible codes: SYS_DEPENDENCY_UNAVAILABLE, GW_UPSTREAM_UNAVAILABLE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 503
+                    code:
+                      enum: *id004
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: Request could not be completed.
+                instance: /api/v1/auth/login
+                code: SYS_DEPENDENCY_UNAVAILABLE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '504':
+          description: 'Possible codes: GW_UPSTREAM_TIMEOUT'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 504
+                    code:
+                      enum: *id005
+              example:
+                type: about:blank
+                title: Gateway Timeout
+                status: 504
+                detail: Request could not be completed.
+                instance: /api/v1/auth/login
+                code: GW_UPSTREAM_TIMEOUT
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: customer@example.com
+              password: ExamplePassword123
+      x-access-contract: PUBLIC
+    parameters:
+    - $ref: '#/components/parameters/CorrelationId'
+  /api/v1/users/me:
+    get:
+      x-api-id: API-US-AUTH-01
+      operationId: getCurrentUserProfile
+      summary: Get current profile
+      description: 'CUSTOMER or ADMIN; own profile from verified JWT subject only.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      tags:
+      - Profile
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+              example: *id006
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: Bearer challenge.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 401
+                    code:
+                      enum: &id007
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+              example:
+                type: about:blank
+                title: Unauthorized
+                status: 401
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_AUTHENTICATION_REQUIRED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '404':
+          description: 'Possible codes: US_USER_NOT_FOUND'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - US_USER_NOT_FOUND
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: US_USER_NOT_FOUND
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '500':
+          description: 'Possible codes: SYS_INTERNAL_ERROR'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 500
+                    code:
+                      enum: *id002
+              example:
+                type: about:blank
+                title: Internal Server Error
+                status: 500
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_INTERNAL_ERROR
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '502':
+          description: 'Possible codes: GW_BAD_UPSTREAM_RESPONSE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 502
+                    code:
+                      enum: *id003
+              example:
+                type: about:blank
+                title: Bad Gateway
+                status: 502
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: GW_BAD_UPSTREAM_RESPONSE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '503':
+          description: 'Possible codes: SYS_DEPENDENCY_UNAVAILABLE, GW_UPSTREAM_UNAVAILABLE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 503
+                    code:
+                      enum: *id004
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_DEPENDENCY_UNAVAILABLE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '504':
+          description: 'Possible codes: GW_UPSTREAM_TIMEOUT'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 504
+                    code:
+                      enum: *id005
+              example:
+                type: about:blank
+                title: Gateway Timeout
+                status: 504
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: GW_UPSTREAM_TIMEOUT
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+      x-access-contract: AUTHENTICATED/PERSONAL
+    put:
+      x-api-id: API-US-AUTH-02
+      operationId: updateCurrentUserProfile
+      summary: Update current profile
+      description: 'Active Should Have, optional implementation. Own profile only; DB-TX-F-US-02; email and role immutable.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      tags:
+      - Profile
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+              example: *id006
+        '400':
+          description: 'Possible codes: SYS_VALIDATION_FAILED, SYS_INVALID_REQUEST'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 400
+                    code:
+                      enum: *id001
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_VALIDATION_FAILED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: Bearer challenge.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 401
+                    code:
+                      enum: *id007
+              example:
+                type: about:blank
+                title: Unauthorized
+                status: 401
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_AUTHENTICATION_REQUIRED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '404':
+          description: 'Possible codes: US_USER_NOT_FOUND'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - US_USER_NOT_FOUND
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: US_USER_NOT_FOUND
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '415':
+          description: 'Possible codes: SYS_UNSUPPORTED_MEDIA_TYPE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+              example:
+                type: about:blank
+                title: Unsupported Media Type
+                status: 415
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_UNSUPPORTED_MEDIA_TYPE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '500':
+          description: 'Possible codes: SYS_INTERNAL_ERROR'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 500
+                    code:
+                      enum: *id002
+              example:
+                type: about:blank
+                title: Internal Server Error
+                status: 500
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_INTERNAL_ERROR
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '502':
+          description: 'Possible codes: GW_BAD_UPSTREAM_RESPONSE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 502
+                    code:
+                      enum: *id003
+              example:
+                type: about:blank
+                title: Bad Gateway
+                status: 502
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: GW_BAD_UPSTREAM_RESPONSE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '503':
+          description: 'Possible codes: SYS_DEPENDENCY_UNAVAILABLE, GW_UPSTREAM_UNAVAILABLE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 503
+                    code:
+                      enum: *id004
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: SYS_DEPENDENCY_UNAVAILABLE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '504':
+          description: 'Possible codes: GW_UPSTREAM_TIMEOUT'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 504
+                    code:
+                      enum: *id005
+              example:
+                type: about:blank
+                title: Gateway Timeout
+                status: 504
+                detail: Request could not be completed.
+                instance: /api/v1/users/me
+                code: GW_UPSTREAM_TIMEOUT
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+            example:
+              fullName: Nguyen Van A
+              phoneNumber: null
+      x-access-contract: AUTHENTICATED/PERSONAL
+    parameters:
+    - $ref: '#/components/parameters/CorrelationId'
+  /api/v1/admin/users:
+    get:
+      x-api-id: API-US-ADM-01
+      operationId: listUsers
+      summary: List users
+      description: 'ADMIN only; read-only. No keyword, role or status filter.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      tags:
+      - Administration
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPageResponse'
+              example:
+                content:
+                - id: 101
+                  email: customer@example.com
+                  fullName: Nguyen Van A
+                  role: CUSTOMER
+                  createdAt: '2026-11-26T10:00:00.000000Z'
+                page: 0
+                size: 20
+                totalElements: 1
+                totalPages: 1
+        '400':
+          description: 'Possible codes: SYS_VALIDATION_FAILED'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_VALIDATION_FAILED
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: Request could not be completed.
+                instance: /api/v1/admin/users
+                code: SYS_VALIDATION_FAILED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+            WWW-Authenticate:
+              schema:
+                type: string
+              description: Bearer challenge.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 401
+                    code:
+                      enum: *id007
+              example:
+                type: about:blank
+                title: Unauthorized
+                status: 401
+                detail: Request could not be completed.
+                instance: /api/v1/admin/users
+                code: SYS_AUTHENTICATION_REQUIRED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+              example:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                detail: Request could not be completed.
+                instance: /api/v1/admin/users
+                code: SYS_ACCESS_DENIED
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '500':
+          description: 'Possible codes: SYS_INTERNAL_ERROR'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 500
+                    code:
+                      enum: *id002
+              example:
+                type: about:blank
+                title: Internal Server Error
+                status: 500
+                detail: Request could not be completed.
+                instance: /api/v1/admin/users
+                code: SYS_INTERNAL_ERROR
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '502':
+          description: 'Possible codes: GW_BAD_UPSTREAM_RESPONSE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 502
+                    code:
+                      enum: *id003
+              example:
+                type: about:blank
+                title: Bad Gateway
+                status: 502
+                detail: Request could not be completed.
+                instance: /api/v1/admin/users
+                code: GW_BAD_UPSTREAM_RESPONSE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '503':
+          description: 'Possible codes: SYS_DEPENDENCY_UNAVAILABLE, GW_UPSTREAM_UNAVAILABLE'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 503
+                    code:
+                      enum: *id004
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: Request could not be completed.
+                instance: /api/v1/admin/users
+                code: SYS_DEPENDENCY_UNAVAILABLE
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+        '504':
+          description: 'Possible codes: GW_UPSTREAM_TIMEOUT'
+          headers:
+            X-Correlation-ID:
+              description: Correlation identifier propagated by Gateway.
+              schema:
+                type: string
+                format: uuid
+                pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - type: object
+                  properties:
+                    status:
+                      const: 504
+                    code:
+                      enum: *id005
+              example:
+                type: about:blank
+                title: Gateway Timeout
+                status: 504
+                detail: Request could not be completed.
+                instance: /api/v1/admin/users
+                code: GW_UPSTREAM_TIMEOUT
+                timestamp: '2026-11-26T10:00:00.000000Z'
+                correlationId: 4bcdb624-0b45-49b1-9eb7-d4890c3dfe71
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+          default: 20
+          description: Proposed maximum 100 conditional on 5.9; not enforced by this schema pending verification.
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - id,asc
+          - id,desc
+          default: id,asc
+      x-access-contract: ADMIN
+    parameters:
+    - $ref: '#/components/parameters/CorrelationId'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    UserRole:
+      type: string
+      enum:
+      - CUSTOMER
+      - ADMIN
+    RegisterRequest:
+      type: object
+      properties:
+        email: &id008
+          type: string
+          description: Trim and lowercase before validation; normalized email valid and at most 254 characters; preserve dots
+            and plus aliases.
+        password:
+          type: string
+          minLength: 8
+          writeOnly: true
+          description: Maximum 72 UTF-8 bytes; no trimming, normalization or truncation.
+        fullName: &id009
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Must not be blank; Unicode length compatibility pending.
+        phoneNumber: &id013
+          type:
+          - string
+          - 'null'
+          maxLength: 20
+          description: Phone format and Unicode length compatibility pending API-ISSUE-19.
+      required:
+      - email
+      - password
+      - fullName
+      additionalProperties: false
+    LoginRequest:
+      type: object
+      properties:
+        email: *id008
+        password:
+          type: string
+          writeOnly: true
+          description: Exact password, no normalization or truncation. Safe input limits pending; no registration minimum
+            applied.
+      required:
+      - email
+      - password
+      additionalProperties: false
+    LoginUserResponse:
+      type: object
+      properties:
+        id: &id010
+          type: integer
+          format: int64
+          minimum: 1
+        email: &id011
+          type: string
+          format: email
+          maxLength: 254
+        fullName: *id009
+        role: &id012
+          $ref: '#/components/schemas/UserRole'
+      required:
+      - id
+      - email
+      - fullName
+      - role
+    UserResponse:
+      type: object
+      properties:
+        id: *id010
+        email: *id011
+        fullName: *id009
+        role: *id012
+        phoneNumber: *id013
+        createdAt: &id014
+          type: string
+          format: date-time
+          description: UTC RFC 3339 Z, microsecond precision; backend enforces canonical serialization.
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$
+        updatedAt: *id014
+      required:
+      - id
+      - email
+      - fullName
+      - role
+      - phoneNumber
+      - createdAt
+      - updatedAt
+    AdminUserResponse:
+      type: object
+      properties:
+        id: *id010
+        email: *id011
+        fullName: *id009
+        role: *id012
+        createdAt: *id014
+      required:
+      - id
+      - email
+      - fullName
+      - role
+      - createdAt
+    UpdateProfileRequest:
+      type: object
+      properties:
+        fullName: *id009
+        phoneNumber: *id013
+      required:
+      - fullName
+      - phoneNumber
+      additionalProperties: false
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          format: int32
+          minimum: 1
+          const: 1800
+        user:
+          $ref: '#/components/schemas/LoginUserResponse'
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      - user
+    UserPageResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserResponse'
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+    FieldError:
+      type: object
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - field
+      - code
+      - message
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        timestamp: *id014
+        correlationId:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - code
+      - timestamp
+      - correlationId
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: Valid UUID propagated; missing or invalid value replaced by Gateway, not rejected.
+      schema:
+        type: string
+x-amendment: AM-07A; targeted application, consistency review pending
+x-baseline-version: 0.11.2-draft
+x-approved-amendment-contracts:
+  09: 'GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders Booking
+    route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before idempotency
+    replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal headers. Stateless
+    same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'

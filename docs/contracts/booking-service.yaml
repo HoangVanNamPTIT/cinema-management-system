@@ -1,0 +1,4211 @@
+openapi: 3.1.0
+info:
+  title: CMS Booking Service API
+  version: 1.0-am07a-review
+  description: Candidate; Approved with Conditions source baseline; release and runtime validation pending.
+servers:
+- url: https://gateway.example.invalid
+  description: Illustrative only
+paths:
+  /api/v1/showtimes/{showtimeId}/seats:
+    get:
+      x-api-id: API-BK-AUTH-01
+      operationId: getShowtimeSeats
+      description: 'Authenticated; full inventory sorted row,column; eligibility advisory; lazy initialization only authorized
+        version; no fabricated inventory.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: &id002
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9223372036854775807
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: &id001
+          type: string
+          format: uuid
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShowtimeSeatLayoutResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR, BK_INVENTORY_INCONSISTENT
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+                      - BK_INVENTORY_INCONSISTENT
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_SHOWTIME_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_SHOWTIME_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_SHOWTIME_NOT_ELIGIBLE, BK_INVENTORY_VERSION_MISMATCH
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_SHOWTIME_NOT_ELIGIBLE
+                      - BK_INVENTORY_VERSION_MISMATCH
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: AUTHENTICATED/PERSONAL
+  /api/v1/booking-orders:
+    post:
+      x-api-id: API-BK-AUTH-02
+      operationId: createBookingOrder
+      description: 'Owner; UUID key equals operation ID; existing first; 201 committed, 200 replay current order, 202 durable
+        pending; strict BK02 decision time under lock before start minus 300 seconds (CUT-DEC01–06); no hold reset.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.
+
+
+        ERR-DEC05–07: confirmed abort without business cause maps to 409 SYS_OPERATION_ABORTED; confirmed business cause maps
+        to its approved external error. 202 requires durable pending without unresolved remote uncertainty; 503 SYS_OPERATION_OUTCOME_UNKNOWN
+        when outcome uncertain. Internal authentication errors are not external user authentication errors.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingOrderResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '201':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingOrderResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '202':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingOperationAcceptedResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR, BK_INVENTORY_INCONSISTENT
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+                      - BK_INVENTORY_INCONSISTENT
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_SHOWTIME_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_SHOWTIME_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_SHOWTIME_NOT_ELIGIBLE, BK_INVENTORY_VERSION_MISMATCH, BK_SEAT_UNAVAILABLE, CS_COORDINATION_GUARD_BUSY,
+            CS_COORDINATION_CONTEXT_MISMATCH, CS_SCHEDULE_VERSION_MISMATCH; SYS_OPERATION_ABORTED only for confirmed Safe
+            Abort without business cause.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_SHOWTIME_NOT_ELIGIBLE
+                      - BK_INVENTORY_VERSION_MISMATCH
+                      - BK_SEAT_UNAVAILABLE
+                      - CS_COORDINATION_GUARD_BUSY
+                      - CS_COORDINATION_CONTEXT_MISMATCH
+                      - CS_SCHEDULE_VERSION_MISMATCH
+                      - SYS_OPERATION_ABORTED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '422':
+          description: SYS_BUSINESS_RULE_VIOLATION, BK_SEAT_NOT_IN_SHOWTIME
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 422
+                    code:
+                      enum:
+                      - SYS_BUSINESS_RULE_VIOLATION
+                      - BK_SEAT_NOT_IN_SHOWTIME
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      x-access-contract: AUTHENTICATED/PERSONAL
+    get:
+      x-api-id: API-BK-AUTH-03
+      operationId: getPersonalBookingOrders
+      description: 'Owner only; all states, local snapshots; id tie same direction; no GET mutation.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - createdAt,desc
+          - createdAt,asc
+          default: createdAt,desc
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingOrderPage'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: AUTHENTICATED/PERSONAL
+  /api/v1/booking-orders/{orderId}:
+    get:
+      x-api-id: API-BK-AUTH-04
+      operationId: getBookingOrderDetail
+      description: 'Owner only; consistent local read; latest PROCESSING/SUCCESS else latest FAILED by acceptedAt/id; no GET
+        expiry.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingOrderDetailResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_ORDER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_ORDER_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: AUTHENTICATED/PERSONAL
+  /api/v1/booking-orders/{orderId}/cancel:
+    post:
+      x-api-id: API-BK-AUTH-05
+      operationId: cancelBookingOrder
+      description: 'Owner; bodyless; BK-03 atomic release; USER_CANCELLED replay no-op; SHOWTIME_CANCELLED conflict; no new
+        cancel after cancellation block.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingOrderResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR, BK_INVENTORY_INCONSISTENT
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+                      - BK_INVENTORY_INCONSISTENT
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_ORDER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_ORDER_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_ORDER_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_ORDER_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: AUTHENTICATED/PERSONAL
+  /api/v1/booking-orders/{orderId}/ticket:
+    get:
+      x-api-id: API-BK-AUTH-06
+      operationId: getBookingTicket
+      description: 'Owner; historical invalid ticket 200; confirmed missing ticket 500; validity derived from local control.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_ORDER_NOT_FOUND, BK_TICKET_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_ORDER_NOT_FOUND
+                      - BK_TICKET_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: AUTHENTICATED/PERSONAL
+  /api/v1/booking-orders/{orderId}/payments:
+    post:
+      x-api-id: API-BK-AUTH-07
+      operationId: initiatePayment
+      description: 'Owner before key; BK-05 durable acceptance; amount server; query-first recovery; 200 terminal applied,
+        202 durable processing; unknown protected; no new attempt while UNKNOWN.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttemptResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '202':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttemptResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_ORDER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_ORDER_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_PAYMENT_CONTEXT_MISMATCH, BK_PAYMENT_IN_PROGRESS, BK_ORDER_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_PAYMENT_CONTEXT_MISMATCH
+                      - BK_PAYMENT_IN_PROGRESS
+                      - BK_ORDER_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InitiatePaymentRequest'
+      x-access-contract: AUTHENTICATED/PERSONAL
+  /api/v1/admin/booking-orders:
+    get:
+      x-api-id: API-BK-ADM-01
+      operationId: getAdminBookingOrders
+      description: 'ADMIN only; optional status filter conditional Should Have; local read.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - createdAt,desc
+          - createdAt,asc
+          default: createdAt,desc
+      - name: status
+        in: query
+        schema: &id005
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PAYMENT_PROCESSING
+          - CONFIRMED
+          - CANCELLED
+          - EXPIRED
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBookingOrderPage'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: ADMIN
+  /api/v1/admin/booking-orders/{orderId}:
+    get:
+      x-api-id: API-BK-ADM-02
+      operationId: getAdminBookingOrderDetail
+      description: 'ADMIN only; local consistent read; confirmed missing ticket 500.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBookingOrderDetailResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_ORDER_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_ORDER_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: ADMIN
+  /api/v1/admin/showtimes/{showtimeId}/confirmed-orders:
+    get:
+      x-api-id: API-BK-ADM-03
+      operationId: getConfirmedOrdersForShowtime
+      description: 'ADMIN only; local cancellation blocked/cancelled; id ASC; include late SUCCESS; no refund tracking.
+
+
+        AM-07A-09: GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders
+        Booking route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before
+        idempotency replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal
+        headers. Stateless same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConfirmedOrderResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: SYS_AUTHENTICATION_REQUIRED, SYS_INVALID_TOKEN, SYS_TOKEN_EXPIRED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+                      - SYS_INVALID_TOKEN
+                      - SYS_TOKEN_EXPIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: SYS_ACCESS_DENIED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_SHOWTIME_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_SHOWTIME_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_SHOWTIME_NOT_ELIGIBLE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_SHOWTIME_NOT_ELIGIBLE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      x-access-contract: ADMIN
+  /internal/v1/showtimes/{showtimeId}/booking-operations:
+    post:
+      x-api-id: API-BK-INT-01
+      operationId: executeBookingOperation
+      description: 'Cinema only; existing context first; fence and control lock; BK-02; atomic order/items/hold/result; cutoff
+        D38; durable rejection 200.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCoordinationOperationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteBookingOperationRequest'
+      x-access-contract: SVC-C02
+  /internal/v1/showtimes/{showtimeId}/mutation-blocks:
+    post:
+      x-api-id: API-BK-INT-02
+      operationId: establishMutationBlock
+      description: 'Cinema only; existing context first; fence and control lock; BK-08; no historical orders; coordinated
+        no-op retains base version and skips BK09.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description; durable admitted REJECTED with BK_SHOWTIME_HAS_BOOKING_HISTORY
+            is returned as HTTP 200, without establishing a block.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCoordinationOperationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstablishMutationBlockRequest'
+      x-access-contract: SVC-C02
+  /internal/v1/showtimes/{showtimeId}/schedule-sync:
+    post:
+      x-api-id: API-BK-INT-03
+      operationId: synchronizeShowtimeSchedule
+      description: 'Cinema only; existing context first; fence and control lock; BK-09; target version; preserve same-room
+        seats; replacement conditional; keep block.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSynchronizationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_COORDINATION_OPERATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_COORDINATION_OPERATION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SynchronizeScheduleRequest'
+      x-access-contract: SVC-C02
+  /internal/v1/showtimes/{showtimeId}/mutation-completion:
+    post:
+      x-api-id: API-BK-INT-04
+      operationId: completeShowtimeMutation
+      description: 'Cinema only; existing context first; fence and control lock; BK-15; only after sync; D37 no-op blocked.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCoordinationOperationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_COORDINATION_OPERATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_COORDINATION_OPERATION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteMutationRequest'
+      x-access-contract: SVC-C02
+  /internal/v1/showtimes/{showtimeId}/cancellation-blocks:
+    post:
+      x-api-id: API-BK-INT-05
+      operationId: establishCancellationBlock
+      description: 'Cinema only; existing context first; fence and control lock; BK-10; RG-02 decision under lock; irreversible
+        block.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description; durable admitted REJECTED with BK_CANCELLATION_DEADLINE_EXCEEDED
+            is returned as HTTP 200, without establishing a block.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCoordinationOperationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstablishCancellationBlockRequest'
+      x-access-contract: SVC-C02
+  /internal/v1/showtimes/{showtimeId}/cancellation-processing:
+    post:
+      x-api-id: API-BK-INT-06
+      operationId: processShowtimeCancellation
+      description: 'Cinema only; existing context first; fence and control lock; BK-11; batch PENDING_PAYMENT only; replay
+        may advance batch; UNKNOWN protected.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancellationProcessingResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_COORDINATION_OPERATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_COORDINATION_OPERATION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessCancellationRequest'
+      x-access-contract: SVC-C02
+  /internal/v1/showtimes/{showtimeId}/cancellation-completion:
+    post:
+      x-api-id: API-BK-INT-07
+      operationId: completeShowtimeCancellation
+      description: 'Cinema only; existing context first; fence and control lock; BK-12; no remaining cancellable orders; payment
+        reconciliation independent.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: showtimeId
+        in: path
+        required: true
+        schema: *id002
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCoordinationOperationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE,
+            BK_CANCELLATION_PROCESSING_INCOMPLETE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+                      - BK_CANCELLATION_PROCESSING_INCOMPLETE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_COORDINATION_OPERATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_COORDINATION_OPERATION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteCancellationRequest'
+      x-access-contract: SVC-C02
+  /internal/v1/coordination-operations/{operationId}:
+    get:
+      x-api-id: API-BK-INT-08
+      operationId: getBookingCoordinationOperation
+      description: 'Cinema only; read-only; 404 not proof of no future execution.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: operationId
+        in: path
+        required: true
+        schema: *id001
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCoordinationOperationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '404':
+          description: BK_COORDINATION_OPERATION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 404
+                    code:
+                      enum:
+                      - BK_COORDINATION_OPERATION_NOT_FOUND
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      x-access-contract: SVC-C02
+  /internal/v1/coordination-operations/{operationId}/abort:
+    post:
+      x-api-id: API-BK-INT-09
+      operationId: abortBookingCoordinationOperation
+      description: 'Cinema only; BK-13; durable abort intent before mutation abort; never after local commit or cancellation
+        block. Absent-operation context schema BLOCKED.
+
+
+        AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.
+        Independent static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+        no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+        RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401
+        SYS_AUTHENTICATION_REQUIRED, 403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted
+        sender durable admission and receiver local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only;
+        secure channel untrusted network.'
+      security:
+      - serviceAuth: []
+      parameters:
+      - name: operationId
+        in: path
+        required: true
+        schema: *id001
+      - name: X-Correlation-ID
+        in: header
+        required: false
+        schema: *id001
+      - name: X-Workflow-Budget-Ms
+        in: header
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4000
+        description: '07A-DD01 — Internal HTTP header X-Workflow-Budget-Ms (required, integer 1–4000). At workflow entry establish
+          a 4000ms monotonic deadline; each independent worker cycle starts its own budget. Before each call send floor(min(call
+          cap, remaining minus 100ms)); do not call if nonpositive. Receiver starts a local deadline from received budget,
+          never resets to 4000ms; caller enforces its own total deadline including transit. This is a relative budget, not
+          a synchronized global deadline; network transit may outlive caller timeout. Missing/invalid/duplicate header: 400
+          SYS_INVALID_REQUEST; no admission. Gateway strips external copies. Header is transport metadata, never durable context
+          or idempotency identity. No retry, timeout is not rollback; recovery uses existing durable operation. Runtime enforcement
+          pending.'
+      responses:
+        '200':
+          description: Durable result; see operation description
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCoordinationOperationResponse'
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '400':
+          description: SYS_INVALID_REQUEST, SYS_VALIDATION_FAILED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 400
+                    code:
+                      enum:
+                      - SYS_INVALID_REQUEST
+                      - SYS_VALIDATION_FAILED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '401':
+          description: 'Possible codes: SYS_AUTHENTICATION_REQUIRED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 401
+                    code:
+                      enum:
+                      - SYS_AUTHENTICATION_REQUIRED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '403':
+          description: 'Possible codes: SYS_ACCESS_DENIED'
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 403
+                    code:
+                      enum:
+                      - SYS_ACCESS_DENIED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '500':
+          description: SYS_INTERNAL_ERROR
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 500
+                    code:
+                      enum:
+                      - SYS_INTERNAL_ERROR
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '409':
+          description: BK_COORDINATION_CONTEXT_MISMATCH, BK_STALE_FENCING_TOKEN, BK_COORDINATION_BLOCK_CONFLICT, BK_COORDINATION_INVALID_STATE,
+            BK_COORDINATION_ABORT_NOT_ALLOWED
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 409
+                    code:
+                      enum:
+                      - BK_COORDINATION_CONTEXT_MISMATCH
+                      - BK_STALE_FENCING_TOKEN
+                      - BK_COORDINATION_BLOCK_CONFLICT
+                      - BK_COORDINATION_INVALID_STATE
+                      - BK_COORDINATION_ABORT_NOT_ALLOWED
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '415':
+          description: SYS_UNSUPPORTED_MEDIA_TYPE
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 415
+                    code:
+                      enum:
+                      - SYS_UNSUPPORTED_MEDIA_TYPE
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+        '503':
+          description: SYS_DEPENDENCY_UNAVAILABLE, SYS_OPERATION_OUTCOME_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/ProblemDetail'
+                - properties:
+                    status:
+                      const: 503
+                    code:
+                      enum:
+                      - SYS_DEPENDENCY_UNAVAILABLE
+                      - SYS_OPERATION_OUTCOME_UNKNOWN
+          headers:
+            X-Correlation-ID:
+              schema: *id001
+      servers:
+      - url: https://service.example.invalid
+        description: Direct internal origin; deployment TBD
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbortCoordinationOperationRequest'
+      x-contract-status: partial-blocked
+      x-access-contract: SVC-C02
+components:
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+        timestamp: &id007
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$
+        correlationId: *id001
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+              message:
+                type: string
+            required:
+            - field
+            - code
+            - message
+      required:
+      - type
+      - title
+      - status
+      - detail
+      - instance
+      - code
+      - timestamp
+      - correlationId
+    BookingSeatResponse:
+      type: object
+      properties:
+        showtimeSeatId: *id002
+        seatCode: &id003
+          type: string
+          minLength: 1
+          maxLength: 20
+          pattern: ^[A-Z]+[1-9][0-9]*$
+      required:
+      - showtimeSeatId
+      - seatCode
+    ShowtimeSeatResponse:
+      type: object
+      properties:
+        physicalSeatId: *id002
+        seatCode: *id003
+        rowNumber: &id004
+          type: integer
+          format: int32
+          minimum: 1
+        columnNumber: *id004
+        id: *id002
+        status:
+          type: string
+          enum:
+          - AVAILABLE
+          - HELD
+          - BOOKED
+      required:
+      - physicalSeatId
+      - seatCode
+      - rowNumber
+      - columnNumber
+      - id
+      - status
+    ShowtimeSeatLayoutResponse:
+      type: object
+      properties:
+        showtimeId: *id002
+        scheduleVersion: *id002
+        roomId: *id002
+        ticketPrice: *id002
+        rowCount: *id004
+        columnCount: *id004
+        bookingEligible: &id011
+          type: boolean
+        seats:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShowtimeSeatResponse'
+      required:
+      - showtimeId
+      - scheduleVersion
+      - roomId
+      - ticketPrice
+      - rowCount
+      - columnCount
+      - bookingEligible
+      - seats
+    BookingOrderResponse:
+      type: object
+      properties:
+        id: *id002
+        showtimeId: *id002
+        status: *id005
+        movieTitle: &id006
+          type: string
+          minLength: 1
+          maxLength: 100
+        roomName: *id006
+        showtimeStart: *id007
+        seatCount: &id008
+          type: integer
+          minimum: 1
+          maximum: 6
+        totalAmount: *id002
+        createdAt: *id007
+        expiresAt: *id007
+        showtimeEnd: *id007
+        seats: &id009
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingSeatResponse'
+          minItems: 1
+          maxItems: 6
+        unitPrice: *id002
+      required:
+      - id
+      - showtimeId
+      - status
+      - movieTitle
+      - roomName
+      - showtimeStart
+      - seatCount
+      - totalAmount
+      - createdAt
+      - expiresAt
+      - showtimeEnd
+      - seats
+      - unitPrice
+    BookingOrderSummaryResponse:
+      type: object
+      properties:
+        id: *id002
+        showtimeId: *id002
+        status: *id005
+        movieTitle: *id006
+        roomName: *id006
+        showtimeStart: *id007
+        seatCount: *id008
+        totalAmount: *id002
+        createdAt: *id007
+        expiresAt: *id007
+      required:
+      - id
+      - showtimeId
+      - status
+      - movieTitle
+      - roomName
+      - showtimeStart
+      - seatCount
+      - totalAmount
+      - createdAt
+      - expiresAt
+    BookingOrderDetailResponse:
+      type: object
+      properties:
+        id: *id002
+        showtimeId: *id002
+        status: *id005
+        movieTitle: *id006
+        roomName: *id006
+        showtimeStart: *id007
+        seatCount: *id008
+        totalAmount: *id002
+        createdAt: *id007
+        expiresAt: *id007
+        showtimeEnd: *id007
+        seats: *id009
+        unitPrice: *id002
+        confirmedAt: &id012
+          anyOf:
+          - *id007
+          - type: 'null'
+        cancelledAt: &id013
+          anyOf:
+          - *id007
+          - type: 'null'
+        expiredAt: &id014
+          anyOf:
+          - *id007
+          - type: 'null'
+        cancellationReason: &id015
+          anyOf:
+          - type: string
+            enum:
+            - USER_CANCELLED
+            - SHOWTIME_CANCELLED
+          - type: 'null'
+        latestPaymentAttempt: &id016
+          anyOf:
+          - $ref: '#/components/schemas/LatestPaymentAttempt'
+          - type: 'null'
+      required:
+      - id
+      - showtimeId
+      - status
+      - movieTitle
+      - roomName
+      - showtimeStart
+      - seatCount
+      - totalAmount
+      - createdAt
+      - expiresAt
+      - showtimeEnd
+      - seats
+      - unitPrice
+      - confirmedAt
+      - cancelledAt
+      - expiredAt
+      - cancellationReason
+      - latestPaymentAttempt
+    LatestPaymentAttempt:
+      type: object
+      properties:
+        id: *id001
+        status: &id010
+          type: string
+          enum:
+          - PROCESSING
+          - SUCCESS
+          - FAILED
+        paymentTransactionId:
+          anyOf:
+          - *id001
+          - type: 'null'
+        acceptedAt: *id007
+        resolvedAt:
+          anyOf:
+          - *id007
+          - type: 'null'
+      required:
+      - id
+      - status
+      - paymentTransactionId
+      - acceptedAt
+      - resolvedAt
+      allOf:
+      - if:
+          properties:
+            status:
+              const: PROCESSING
+          required:
+          - status
+        then:
+          properties:
+            resolvedAt:
+              type: 'null'
+        else:
+          properties:
+            resolvedAt:
+              type: string
+            paymentTransactionId:
+              type: string
+    BookingOperationAcceptedResponse:
+      type: object
+      properties:
+        operationId: *id001
+        operationStatus:
+          type: string
+          enum:
+          - PROCESSING
+      required:
+      - operationId
+      - operationStatus
+    PaymentAttemptResponse:
+      type: object
+      properties:
+        paymentAttemptId: *id001
+        orderId: *id002
+        status: *id010
+        orderStatus: *id005
+        amount: *id002
+        paymentTransactionId:
+          anyOf:
+          - *id001
+          - type: 'null'
+        acceptedAt: *id007
+        resolvedAt:
+          anyOf:
+          - *id007
+          - type: 'null'
+      required:
+      - paymentAttemptId
+      - orderId
+      - status
+      - orderStatus
+      - amount
+      - paymentTransactionId
+      - acceptedAt
+      - resolvedAt
+      allOf:
+      - if:
+          properties:
+            status:
+              const: PROCESSING
+          required:
+          - status
+        then:
+          properties:
+            resolvedAt:
+              type: 'null'
+        else:
+          properties:
+            resolvedAt:
+              type: string
+            paymentTransactionId:
+              type: string
+    TicketResponse:
+      type: object
+      properties:
+        ticketCode: *id001
+        orderId: *id002
+        movieTitle: *id006
+        roomName: *id006
+        showtimeStart: *id007
+        seatCodes:
+          type: array
+          items: *id003
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+        totalAmount: *id002
+        issuedAt: *id007
+        valid: *id011
+      required:
+      - ticketCode
+      - orderId
+      - movieTitle
+      - roomName
+      - showtimeStart
+      - seatCodes
+      - totalAmount
+      - issuedAt
+      - valid
+    AdminBookingOrderSummaryResponse:
+      type: object
+      properties:
+        id: *id002
+        showtimeId: *id002
+        status: *id005
+        movieTitle: *id006
+        roomName: *id006
+        showtimeStart: *id007
+        seatCount: *id008
+        totalAmount: *id002
+        createdAt: *id007
+        expiresAt: *id007
+        userId: *id002
+      required:
+      - id
+      - showtimeId
+      - status
+      - movieTitle
+      - roomName
+      - showtimeStart
+      - seatCount
+      - totalAmount
+      - createdAt
+      - expiresAt
+      - userId
+    AdminBookingOrderDetailResponse:
+      type: object
+      properties:
+        id: *id002
+        showtimeId: *id002
+        status: *id005
+        movieTitle: *id006
+        roomName: *id006
+        showtimeStart: *id007
+        seatCount: *id008
+        totalAmount: *id002
+        createdAt: *id007
+        expiresAt: *id007
+        showtimeEnd: *id007
+        seats: *id009
+        unitPrice: *id002
+        confirmedAt: *id012
+        cancelledAt: *id013
+        expiredAt: *id014
+        cancellationReason: *id015
+        latestPaymentAttempt: *id016
+        userId: *id002
+        ticket:
+          anyOf:
+          - $ref: '#/components/schemas/TicketResponse'
+          - type: 'null'
+      required:
+      - id
+      - showtimeId
+      - status
+      - movieTitle
+      - roomName
+      - showtimeStart
+      - seatCount
+      - totalAmount
+      - createdAt
+      - expiresAt
+      - showtimeEnd
+      - seats
+      - unitPrice
+      - confirmedAt
+      - cancelledAt
+      - expiredAt
+      - cancellationReason
+      - latestPaymentAttempt
+      - userId
+      - ticket
+    ConfirmedOrderResponse:
+      type: object
+      properties:
+        orderId: *id002
+        userId: *id002
+        showtimeId: *id002
+        totalAmount: *id002
+        confirmedAt: *id007
+      required:
+      - orderId
+      - userId
+      - showtimeId
+      - totalAmount
+      - confirmedAt
+    CreateBookingRequest:
+      type: object
+      properties:
+        showtimeId: *id002
+        seatIds: &id017
+          type: array
+          items: *id002
+          minItems: 1
+          maxItems: 6
+          uniqueItems: true
+      required:
+      - showtimeId
+      - seatIds
+      additionalProperties: false
+    InitiatePaymentRequest:
+      type: object
+      properties:
+        simulationOutcome:
+          type: string
+          enum:
+          - SUCCESS
+          - FAILED
+      required:
+      - simulationOutcome
+      additionalProperties: false
+    ScheduleSnapshot:
+      type: object
+      properties:
+        movieId: *id002
+        movieTitle:
+          type: string
+          minLength: 1
+          maxLength: 255
+        roomId: *id002
+        roomName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        startTime: *id007
+        endTime: *id007
+        ticketPrice: *id002
+      required:
+      - movieId
+      - movieTitle
+      - roomId
+      - roomName
+      - startTime
+      - endTime
+      - ticketPrice
+      additionalProperties: false
+    PhysicalSeat:
+      type: object
+      properties:
+        physicalSeatId: *id002
+        seatCode: *id003
+        rowNumber:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+        columnNumber:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+      required:
+      - physicalSeatId
+      - seatCode
+      - rowNumber
+      - columnNumber
+      additionalProperties: false
+    RoomLayout:
+      type: object
+      properties:
+        rowCount: *id004
+        columnCount: *id004
+        physicalSeats:
+          type: array
+          items:
+            $ref: '#/components/schemas/PhysicalSeat'
+      required:
+      - rowCount
+      - columnCount
+      - physicalSeats
+      additionalProperties: false
+    ExecuteBookingOperationRequest:
+      type: object
+      properties:
+        operationId: *id001
+        scheduleVersion: *id002
+        fencingToken: *id002
+        userId: *id002
+        showtimeSeatIds: *id017
+        scheduleSnapshot:
+          $ref: '#/components/schemas/ScheduleSnapshot'
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      - userId
+      - showtimeSeatIds
+      - scheduleSnapshot
+      additionalProperties: false
+    EstablishMutationBlockRequest:
+      type: object
+      properties:
+        operationId: *id001
+        scheduleVersion: *id002
+        fencingToken: *id002
+        targetScheduleVersion: *id002
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      - targetScheduleVersion
+      additionalProperties: false
+    SynchronizeScheduleRequest:
+      type: object
+      properties:
+        operationId: *id001
+        scheduleVersion: *id002
+        fencingToken: *id002
+        targetScheduleVersion: *id002
+        scheduleSnapshot:
+          $ref: '#/components/schemas/ScheduleSnapshot'
+        roomLayout:
+          $ref: '#/components/schemas/RoomLayout'
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      - targetScheduleVersion
+      - scheduleSnapshot
+      - roomLayout
+      additionalProperties: false
+    CompleteMutationRequest:
+      type: object
+      properties:
+        operationId: *id001
+        scheduleVersion: *id002
+        fencingToken: *id002
+        targetScheduleVersion: *id002
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      - targetScheduleVersion
+      additionalProperties: false
+    EstablishCancellationBlockRequest:
+      type: object
+      properties:
+        operationId: *id001
+        scheduleVersion: *id002
+        fencingToken: *id002
+        startTime: *id007
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      - startTime
+      additionalProperties: false
+    ProcessCancellationRequest:
+      type: object
+      properties: &id018
+        operationId: *id001
+        scheduleVersion: *id002
+        fencingToken: *id002
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      additionalProperties: false
+    CompleteCancellationRequest:
+      type: object
+      properties: *id018
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      additionalProperties: false
+    AbortCoordinationOperationRequest:
+      type: object
+      properties:
+        showtimeId: *id002
+        operationType: &id019
+          type: string
+          enum:
+          - CREATE_BOOKING
+          - UPDATE_SHOWTIME
+          - CANCEL_SHOWTIME
+        scheduleVersion: *id002
+        fencingToken: *id002
+        businessContext:
+          type: object
+      required:
+      - showtimeId
+      - operationType
+      - scheduleVersion
+      - fencingToken
+      - businessContext
+      additionalProperties: false
+      description: Typed immutable business context; AM-07A-01/02/05. UPDATE abort before CS10 only.
+      oneOf:
+      - properties:
+          operationType:
+            const: CREATE_BOOKING
+          businessContext:
+            type: object
+            properties:
+              userId:
+                type: integer
+                format: int64
+                minimum: 1
+                maximum: 9223372036854775807
+              showtimeSeatIds:
+                type: array
+                items:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  maximum: 9223372036854775807
+                minItems: 1
+                maxItems: 6
+                uniqueItems: true
+              scheduleSnapshot:
+                $ref: '#/components/schemas/ScheduleSnapshot'
+            required:
+            - userId
+            - showtimeSeatIds
+            - scheduleSnapshot
+            additionalProperties: false
+      - properties:
+          operationType:
+            const: UPDATE_SHOWTIME
+          businessContext:
+            type: object
+            properties:
+              targetScheduleVersion:
+                type: integer
+                format: int64
+                minimum: 1
+                maximum: 9223372036854775807
+            required:
+            - targetScheduleVersion
+            additionalProperties: false
+      - properties:
+          operationType:
+            const: CANCEL_SHOWTIME
+          businessContext:
+            type: object
+            properties:
+              startTime:
+                type: string
+                format: date-time
+                pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$
+            required:
+            - startTime
+            additionalProperties: false
+    CoordinationTerminalResult:
+      oneOf:
+      - type: object
+        properties:
+          resultType:
+            const: BOOKING_CREATED
+          orderId: *id002
+        required:
+        - resultType
+        - orderId
+      - type: object
+        properties:
+          resultType:
+            const: SHOWTIME_UPDATED
+          targetScheduleVersion: *id002
+        required:
+        - resultType
+        - targetScheduleVersion
+      - type: object
+        properties:
+          resultType:
+            const: SHOWTIME_CANCELLED
+        required:
+        - resultType
+      - type: object
+        properties:
+          resultType:
+            const: REJECTED
+          errorCode: *id006
+        required:
+        - resultType
+        - errorCode
+      - type: object
+        properties:
+          resultType:
+            const: ABORTED
+          reasonCode:
+            type: string
+            const: CO_SAFE_ABORTED
+        required:
+        - resultType
+        - reasonCode
+    BookingCoordinationOperationResponse:
+      type: object
+      properties:
+        operationId: *id001
+        scheduleVersion: *id002
+        fencingToken: *id002
+        showtimeId: *id002
+        operationType: *id019
+        operationState: &id020
+          type: string
+          enum:
+          - IN_PROGRESS
+          - BLOCK_ESTABLISHED
+          - COMPLETED
+          - REJECTED
+          - ABORTED
+        blockedAt:
+          anyOf:
+          - *id007
+          - type: 'null'
+        result:
+          anyOf:
+          - $ref: '#/components/schemas/CoordinationTerminalResult'
+          - type: 'null'
+      required:
+      - operationId
+      - scheduleVersion
+      - fencingToken
+      - showtimeId
+      - operationType
+      - operationState
+      - blockedAt
+      - result
+      allOf:
+      - if:
+          properties:
+            operationState:
+              enum:
+              - IN_PROGRESS
+              - BLOCK_ESTABLISHED
+          required:
+          - operationState
+        then:
+          properties:
+            result:
+              type: 'null'
+      - if:
+          properties:
+            operationState:
+              const: COMPLETED
+            operationType:
+              const: CREATE_BOOKING
+          required:
+          - operationState
+          - operationType
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                resultType:
+                  const: BOOKING_CREATED
+              required:
+              - resultType
+      - if:
+          properties:
+            operationState:
+              const: COMPLETED
+            operationType:
+              const: UPDATE_SHOWTIME
+          required:
+          - operationState
+          - operationType
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                resultType:
+                  const: SHOWTIME_UPDATED
+              required:
+              - resultType
+      - if:
+          properties:
+            operationState:
+              const: COMPLETED
+            operationType:
+              const: CANCEL_SHOWTIME
+          required:
+          - operationState
+          - operationType
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                resultType:
+                  const: SHOWTIME_CANCELLED
+              required:
+              - resultType
+      - if:
+          properties:
+            operationState:
+              const: REJECTED
+          required:
+          - operationState
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                resultType:
+                  const: REJECTED
+              required:
+              - resultType
+      - if:
+          properties:
+            operationState:
+              const: ABORTED
+          required:
+          - operationState
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                resultType:
+                  const: ABORTED
+              required:
+              - resultType
+      - if:
+          properties:
+            operationType:
+              const: CREATE_BOOKING
+          required:
+          - operationType
+        then:
+          properties:
+            operationState:
+              not:
+                enum:
+                - BLOCK_ESTABLISHED
+                - LOCAL_COMMITTED
+      - if:
+          properties:
+            operationState:
+              const: REJECTED
+            operationType:
+              const: CREATE_BOOKING
+          required:
+          - operationState
+          - operationType
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                errorCode:
+                  enum:
+                  - BK_SHOWTIME_NOT_ELIGIBLE
+                  - BK_SEAT_UNAVAILABLE
+                  - BK_SEAT_NOT_IN_SHOWTIME
+              required:
+              - errorCode
+      - if:
+          properties:
+            operationState:
+              const: REJECTED
+            operationType:
+              const: UPDATE_SHOWTIME
+          required:
+          - operationState
+          - operationType
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                errorCode:
+                  enum:
+                  - BK_SHOWTIME_HAS_BOOKING_HISTORY
+              required:
+              - errorCode
+      - if:
+          properties:
+            operationState:
+              const: REJECTED
+            operationType:
+              const: CANCEL_SHOWTIME
+          required:
+          - operationState
+          - operationType
+        then:
+          properties:
+            result:
+              type: object
+              properties:
+                errorCode:
+                  enum:
+                  - BK_CANCELLATION_DEADLINE_EXCEEDED
+              required:
+              - errorCode
+    ScheduleSynchronizationResponse:
+      type: object
+      properties:
+        operationId: *id001
+        operationState: *id020
+        scheduleVersion: *id002
+        inventoryInitialized: *id011
+        synchronized: *id011
+      required:
+      - operationId
+      - operationState
+      - scheduleVersion
+      - inventoryInitialized
+      - synchronized
+    CancellationProcessingResponse:
+      type: object
+      properties:
+        operationId: *id001
+        operationState: *id020
+        processedOrderCount:
+          type: integer
+          minimum: 0
+        remainingCancellableOrders: *id011
+      required:
+      - operationId
+      - operationState
+      - processedOrderCount
+      - remainingCancellableOrders
+    BookingOrderPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingOrderSummaryResponse'
+        page:
+          type: integer
+          minimum: 0
+        size: *id004
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+    AdminBookingOrderPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminBookingOrderSummaryResponse'
+        page:
+          type: integer
+          minimum: 0
+        size: *id004
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceAuth:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+x-amendment: AM-07A; targeted application, consistency review pending
+x-baseline-version: 0.11-rc2
+x-approved-amendment-contracts:
+  '01': 'TC-CO-DEC01–24: Identity is operationId/showtimeId/operationType/scheduleVersion/fencingToken in existing columns;
+    CREATE ID is UUID Idempotency-Key. Typed businessContext: CREATE userId, sorted distinct 1–6 seat IDs, immutable scheduleSnapshot;
+    UPDATE write-once targetScheduleVersion then snapshot/layout at BK09; CANCEL startTime. Cinema JSON envelope adds controlMetadata.abortIntent
+    (nullable, write-once requestedAt and nullable causeErrorCode); Booking stores businessContext only. CS09 persists intent
+    before HTTP; guard lock excludes incompatible CS10. Validate authentication, identity/context, then terminal replay before
+    fencing. Existing nonterminal requires F=W and eligible ownership; absent F<W no effect/tombstone, F=W collision, F>W
+    only valid admission. Unique showtime/token; higher token not ownership. Advance max(W,F) atomically with durable admission/rejection/tombstone
+    only; no advance on invalid/stale/replay/rollback. CS12 releases guard only safe durable outcome and completed workflow;
+    WRK03 same identity, no TTL or replacement. No HTTP under locks.'
+  '02': 'TC-CO-DEC24, MUT07/08, CUT06, ERR08, CMP01–03: TBL-BK-01/07 retain FK and fields. Absent control: BK01 full inventory
+    OPEN, watermark 0 unless valid admission; BK02 cutoff rejection/BK13 abort/BK10 deadline rejection minimal OPEN; BK08
+    minimal MUTATION_BLOCKED; BK10 success minimal CANCELLATION_BLOCKED. Minimal fields: verified base version, room/start/end
+    NULL, initialized FALSE, watermark F, DB created/updated timestamps. OPEN active/cancel IDs and cancellation times NULL;
+    MUTATION_BLOCKED active=O, cancellation fields NULL; CANCELLATION_BLOCKED active=cancel=O, blocked_at=decision time, finalized
+    NULL; CANCELLED active NULL, retain cancel ID and blocked time, finalized DB time. Atomic ledger with minimal control;
+    no standalone minimal commit. BK01 existing eligible OPEN uninitialized initializes authoritative snapshot without resetting
+    watermark/ledger; terminal operation cannot create new effect, later eligible operation allowed. BK08 checks no historical
+    order even if uninitialized. BK09 actual updates version/snapshot, retains block and initialized flag; no seats if false.
+    BK15 releases own block; BK13 before CS10 releases own mutation block atomically with ABORTED; BK11 no lifecycle change;
+    BK12 finalizes cancellation. Preserve other fields. PK insert race loser rolls back entire TX then fresh same-ID reconciliation;
+    existing row pessimistic lock; no implicit retry. Sender durable CS08/CS09 evidence, not reverse HTTP. Absent stale remains
+    restricted.'
+  '03': 'MUT-DEC01–08: CS08 detects equality of movieId/roomId/startTime normalized Instant/price/endTime derived; no-op T=B,
+    actual T=B+1 immutable. Both require before start, not cancelled, no historical order and guard. Actual CS08→BK08→CS09→CS10→BK09→BK15→CS12;
+    no-op skips BK09. CS10 revalidates; no-op LOCAL_COMMITTED without business version or updated_at change; if classification
+    changes reject/safe abort before commit. BK15 requires own block and committed sender evidence; actual requires sync,
+    no-op requires no contradictory sync and base version. No abort after CS10; forward recovery. BK13 releases own mutation
+    block only before CS10 with durable intent, no sync effects. SHOWTIME_UPDATED target=base for no-op. TC-CO-V18 split actual/no-op.'
+  '04': 'CUT-DEC01–06: BK02 strict decision time < start−300s, DB UTC_TIMESTAMP(6) separate statement after locks/final checks;
+    equality rejects. CreatedAt=decision time, ExpiresAt=+300s, successful commit may be later. Terminal replay before cutoff
+    check, no hold reset. Valid admitted cutoff rejection durable REJECTED with watermark, no order/hold. Absent control use
+    validated immutable snapshot startTime and exclusive PK insertion, atomic minimal control+ledger; if cutoff not reached
+    no independent minimal commit. Invalid context/fence/auth and technical failure not durable business rejection. Payment
+    deadline independent.'
+  '05': 'ERR-DEC01–08: Separate durable result, internal HTTP, external HTTP. Nonterminal result null; terminal compatible
+    immutable result. BLOCK_ESTABLISHED only UPDATE/CANCEL; LOCAL_COMMITTED Cinema only UPDATE/CANCEL. Booking durable REJECTED
+    allowlist CREATE BK_SHOWTIME_NOT_ELIGIBLE/BK_SEAT_UNAVAILABLE (409 external), BK_SEAT_NOT_IN_SHOWTIME (422); UPDATE BK_SHOWTIME_HAS_BOOKING_HISTORY→CS_SHOWTIME_HAS_BOOKING_HISTORY
+    409; CANCEL BK_CANCELLATION_DEADLINE_EXCEEDED→CS_SHOWTIME_ALREADY_STARTED 409. Internal 200 durable result after admission;
+    409 protocol conflict not terminal. Cinema CREATE admission CS_SHOWTIME_NOT_FOUND→BK_SHOWTIME_NOT_FOUND 404; CS_SHOWTIME_INVALID_STATE/CS_SHOWTIME_ALREADY_STARTED/CS_SHOWTIME_MOVIE_HIDDEN→BK_SHOWTIME_NOT_ELIGIBLE
+    409. Retain coordination guard/context/version conflicts. ABORTED reason CO_SAFE_ABORTED; Cinema ABORTED even with cause,
+    external cause or SYS_OPERATION_ABORTED 409. Unknown/malformed/mismatch 503 SYS_OPERATION_OUTCOME_UNKNOWN; known durable
+    pending 202; known unavailable without admission 503 SYS_DEPENDENCY_UNAVAILABLE; integrity without uncertainty 500 SYS_INTERNAL_ERROR.
+    Internal auth failure not user auth failure. Exact remaining cause allowlist restricted. Cancellation after BK10 forward
+    only.'
+  '06': 'PAY-DEC01–08: LatestPaymentAttempt selects unique PROCESSING/SUCCESS reserved attempt else FAILED ordered accepted_at
+    DESC,id DESC else null. Multiple reserved integrity failure. Single-statement local projection for order/items/attempt,
+    order/ticket/control and control/seats; READ COMMITTED unchanged. Owner check before replay even ADMIN personal. PROCESSING
+    resolvedAt null, terminal transaction ID/resolvedAt required. Lost key: read detail, monitor PROCESSING, SUCCESS show
+    order/ticket, FAILED explicit retry only eligible; null/old FAILED not proof prior in-flight request absent. SessionStorage
+    per user/order key/context/uncertainty, no JWT; no automatic new key on uncertainty. BK05 new attempt only definite FAILED
+    or none, owner, pending order, no reserved, decision before min(expiry,start), eligible control and own HELD seats, authoritative
+    amount. Same key/context replay before eligibility; mismatch BK_PAYMENT_CONTEXT_MISMATCH; different key PROCESSING BK_PAYMENT_IN_PROGRESS;
+    SUCCESS BK_ORDER_INVALID_STATE. No hold reset. Five SRC-PW-DEC03 aliases retained. Ticket invalid when cancellation blocked/cancelled,
+    fail closed if unverifiable; no new validity column.'
+  '07': 'REC-DEC01–08, CMP05: Observation enum PENDING,SUCCESS,FAILED,NOT_FOUND,TIMEOUT,CONNECTION_ERROR,CIRCUIT_OPEN,REMOTE_ERROR,AUTH_ERROR,CONTEXT_MISMATCH,RESERVED_CONFLICT,INVALID_RESPONSE,BUDGET_EXHAUSTED.
+    Not payment status. Query first max one GET CB04 and one conditional POST CB03 per attempt/cycle. Only authoritative PS_TRANSACTION_NOT_FOUND
+    permits replay with durable PROCESSING, protected seats/order, immutable context, no known transaction ID/conflict, budget
+    and CB permission; re-read local state, no HTTP under lock. Known ID+NOT_FOUND context mismatch, no replay. Initial BK05
+    may POST once. Postadmission independent of expiry/start/cancel; no new attempt. Valid terminal result BK06/07 atomic,
+    late success historical confirmed BOOKED invalid ticket; failure cancel/expire/release or pending retain. BK05/PS01 due=accepted+5s,
+    count0, last NULL; unresolved due nonnull, terminal due NULL. BK14 records final observation, DB last_checked_at, count+1,
+    next due backoff; PS03 analogous last_processing_at/count; terminal race no-op. Fixed delay5s, backoff5/10/20/30s, batches10
+    WRK02/20 WRK04 sequential, due order due,id; benchmark before claims. No forced FAILED/release by age/count; metadata
+    edge cases remain restricted.'
+  08: 'SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path. Independent
+    static directional credentials X-Service-Token, 256-bit entropy, external config CMS_SVC_BOOKING_TO_CINEMA_TOKEN/CMS_SVC_CINEMA_TO_BOOKING_TOKEN/CMS_SVC_BOOKING_TO_PAYMENT_TOKEN,
+    no defaults/log/Git/frontend, fail fast, manual maintenance rotation. Separate internal Service Principal and external
+    RS256 User Principal filter chains; default deny, constant-time comparison, reject ambiguous headers. Internal 401 SYS_AUTHENTICATION_REQUIRED,
+    403 SYS_ACCESS_DENIED. No User JWT forwarding, no Gateway internal credentials; trusted sender durable admission and receiver
+    local checks. WRK02 C03, WRK03 C02, WRK01/04 local. Local isolated HTTP only; secure channel untrusted network.'
+  09: 'GW-DEC01–08: Exact inventory allowlist 39 external, 5 public/10 authenticated personal/24 admin. Confirmed-orders Booking
+    route before Cinema admin showtimes. Gateway and service JWT validation; personal ownership even ADMIN before idempotency
+    replay; conceal ownership via 404. Default deny internal/deferred/management/docs; strip untrusted internal headers. Stateless
+    same-origin deployment, scoped CORS/CSRF. Generic unknown route 404 code TBD; no invented code.'
+  '11': 'CMP-DEC01–08: UTC Instant/DATETIME(6), RFC3339 Z max six fractional digits for durable context; reject excess precision,
+    canonical lowercase UUID, checked signed int64 VND arithmetic, lossless frontend integers. Align Booking seat row/column
+    max int32, seatCode max20 pattern ^[A-Z]+[1-9][0-9]*$, movieTitle255 roomName100; ProblemDetail status400–599. Payment
+    terminal status equals simulationOutcome. Historical 5.9 limits, exact collation, archive identity, DBH/APID missing originals
+    remain restrictions. Targeted supersession not historical recovery.'
