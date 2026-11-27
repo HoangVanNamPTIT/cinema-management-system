@@ -1,0 +1,78 @@
+# INC01 r2 evidence
+
+Owner approval in this session on 2026-11-27 accepted r1 and conditionally authorized the r2 enumeration and permissions. Source baseline `8d58b51279627310a59c72c05a802cbed315e723`, execution base `e6f23fa2edd6fa06efde506ccdb7c403c1bc0862`. Environment evidence reused. No r2 owner acceptance.
+
+## WS01 source inventory and fingerprints
+
+2026-11-27 ICT, Windows PowerShell in the CMS checkout. `git ls-tree -r --name-only <source baseline> -- AGENTS.md docs/approved docs/contracts docs/handoff` and `git diff --quiet <source baseline> -- <inventoried paths>` returned the expected 22 controlled files and no differences. `Get-FileHash -Algorithm SHA256 -LiteralPath <each path>` recorded all 22 working file hashes. See the execution state for SIC.
+
+- SRC-IP01 / IRA-SV01 inventory: PASS, 14 approved files, four contracts, three handoff files and AGENTS.md.
+- SRC-IP02 / IRA-SV01 fingerprinting: PASS for the pinned repository inputs. Project Sources and historical archive byte identity remain unverified.
+
+| Controlled path | SHA-256 |
+| --- | --- |
+| AGENTS.md | `5d3429c980d46c8b8042e472d29a727ce9a257426e4b0df7c115485e8d04ce70` |
+| docs/approved/00_project_status.md | `369ccfb595d36c9b076ac1fe64a640d5bfcf8feb88fada244efe2585a61ae191` |
+| docs/approved/01_project_overview.md | `cc09e6718a4022d7110e7cf4bc7279b6ba82f7e82e6c4e6a4535f218800bed86` |
+| docs/approved/02_project_scope.md | `65bc3d07d479e01324193cd63e593b10da13029dd92b4bf9da2015c9628e7a24` |
+| docs/approved/03_business_requirements.md | `4a058c84d501a89c9322e453372ad7a576ca51bf075ae607738b51539a711ad5` |
+| docs/approved/04_system_architecture.md | `dff78192b547604525ec5c0780c0934fe798d8de6bd823946d725cfa3d64ed7b` |
+| docs/approved/05_database_design.md | `6c5bf228ec59d1ddd7bc665aad233da4afeea47184bfc14857b01de09508cd65` |
+| docs/approved/06_api_design.md | `979d8b3467fcb917056a4fa0cab3af82c5485dfc25f3a5c7925ff77b4771bb5a` |
+| docs/approved/07A_blocker_resolution.md | `9158843d07adeb471ba76bffd917d95acbe1f0763bbbfd6b6e36f22c98d53cdf` |
+| docs/approved/07_codex_implementation_handoff.md | `2cee45568babcff197be06d5285d6b5ed86cd721d32974761b6d3a0ab8c43d0e` |
+| docs/approved/07_implementation_planning.md | `3418c42406019c11416a2175db31443e2b360c3a10716bbba7d45e640d9e9f49` |
+| docs/approved/07_implementation_readiness.md | `31ee3a64ca1a3215c6bca76e2a07c8c8f741534c2ef9e616a54073420b0c518a` |
+| docs/approved/07_technology_foundation.md | `0a15a018a1de52fcd27cdda0a636f7ace038d4936d9d5a07f97d96bd5d355bd0` |
+| docs/approved/07_testing_integration_deployment_planning.md | `d8ebb5ef9472e21dbf259e677337762bce57c860b101e9afccc358b751caa1fd` |
+| docs/approved/07_wbs_scheduling.md | `bfa44e749fd96b996282bf4e722ee7ed131244e14270c9bbe0ae3a26bc6a8aee` |
+| docs/contracts/booking-service.yaml | `06dd9d896a1c7de9f9deae2e1ae2407cd484622c93a769b34c88879fc15bfb89` |
+| docs/contracts/cinema-service.yaml | `4e42f0746aa7b85499e26187ab8ffaa5d6f08c6f10085d3133b539f0f2b50427` |
+| docs/contracts/payment-service.yaml | `72c70f8f14785e442eb25bd99f687cc0d5457d510f36293e81ad772d200abfce` |
+| docs/contracts/user-service.yaml | `454635e79586812b8b1e9d637333ece1f209d6025e8c9862dfce3318bdc55661` |
+| docs/handoff/PILOT-01_handoff.md | `57d2fbeed1baa5b77241eedc965d76e903d205a9b4749aa026099608a1657101` |
+| docs/handoff/implementation_handoff_template.md | `75d72ce31b5f7de4ee9174c62e2295556709d66d47f7db40eeb61893b2de16ac` |
+| docs/handoff/implementation_result_template.md | `18585af9447d36e630ba75ebae0df9419c2bb312d31e9b23dcf0e2f9dbafdf0d` |
+
+## Source recovery and gate impact
+
+- SRC-IP03 / IRA-SV02 **Blocked**. Targeted `rg --files`, exact-text searches and `git log --all -- <technology and DB sources>` found consolidated records at the pinned baseline and no standalone authoritative 7.2.7, 5.9, or historical archive. No accessible connected source supplied them. See [technology foundation §§6 and 7.2.7–8](../../approved/07_technology_foundation.md) and [DB restrictions](../../approved/05_database_design.md). Missing requirements remain missing.
+- SRC-IP04 / IRA-SV02 **PASS for scoped ordering**. The status and AM-07A-01 through -12 establish applicable amendment precedence. EG controls operational clauses only; technical versions and pending TC-CO-DEC20–24 are not replaced. Repository byte identity is established only to the owner-pinned snapshot.
+- SRC-IP05 / IRA-DEP03 **PASS for findings and gate routing**. The exact Java base package/tree is required for introducing application entry points, owned clients or persistence classes. The DB 5.9 physical rules and account/migration privilege decision are required for affected migrations and provisioning. Inherited security, exposure and resilience gates remain. Work that only compares explicit clauses is independent of these missing inputs.
+
+
+## Static contract verification
+
+23:26–23:28 ICT, Windows PowerShell. Read the immutable 05/06/07A clauses and bounded YAML regions using `Get-Content -Encoding UTF8 -Raw`, exact-token assertions and extracted regex checks. Native compact field results in `.tmp/inc01/r2-static-checks.txt`.
+
+| Slice / criterion | Expected | Actual | Result |
+| --- | --- | --- | --- |
+| CMP-IP01 / IRA-SV05 | Inventory affected table and API inputs | 16 distinct table IDs in the physical dictionary, four pinned contracts. Existing field sources referenced directly. | PASS for inventory |
+| CMP-IP02 / IRA-SV05 | Compare explicit User lengths and Booking seat/snapshot limits | Checked User lengths 254/150/20 and Booking max signed int32 coordinates in PhysicalSeat, seat code length/pattern, title 255, room 100. ShowtimeSeatResponse declares int32 and minimum 1, but has no explicit max keyword. Unicode length and format enforcement remain open. | PASS for selected explicit clauses, broader audit Blocked |
+| CMP-IP03 / IRA-SV05 | Boundary for durable UTC timestamps | Extracted pattern accepts six fractional digits and rejects seven and offsets. DB DATETIME(6) agrees. Exhaustive UUID/money and alias audit not established. | PASS for checked boundaries, broader audit Blocked |
+| CMP-IP04 / IRA-SV05 | Payment terminal outcome and nullable User phone | SUCCESS/FAILED cross-field condition and nullable phone agree across checked source sections. Other result/nullability reviews remain open. | PASS for checked fields |
+| CMP-IP05 / IRA-SV05 | Exact collations and physical constraints | §5.9 per-column assignment unavailable. | Blocked |
+| CMP-IP06 / IRA-SV05 | Retain open issues and gate impact | Static results above. Database/API boundary integration withheld pending affected source recovery. | PASS for recording findings, runtime Not Executed |
+| PAY-ERR-IP01 / scoped IRA-SV09 | Five aliases resolve to canonical 409 codes | SRC-PW-DEC03 mappings agree with initiatePayment 409 schema. The old aliases are absent from that operation. | PASS static |
+| REC-IP01 / scoped IRA-SV09 | Exact observations and replay sentinel | 13 approved observations fit VARCHAR(30). PS_TRANSACTION_NOT_FOUND sentinel present; known-ID mismatch remains no-replay. | PASS static |
+| ERR-IP06 / scoped IRA-SV08 | Approved Booking durable REJECTED code sets | CREATE three codes, UPDATE one, CANCEL one, all exact. Remaining Cinema cause/error applicability and dependent runtime checks unresolved. | PASS for checked allowlists, remainder Blocked |
+
+IRA-DEP04 blocks OAS-IP01–05 while applicable VAL-R03 remains incomplete. IRA-DEP05 blocks RTM-IP01–05. OAS validator version and acquisition boundary remain undecided. No full static or runtime gate PASS.
+
+## XSP-IP05-T01 circuit-breaker configuration
+
+23:28–23:30 ICT, Java 21/Maven 3.9.16 with the accepted Boot/Cloud BOM. Changed only Booking and Cinema service POMs and application YAML. Booking owns CB01/03/04 and Cinema owns CB02. Scope covers the four AM-07A-10 configurations and state independence, with no protected calls, retries, timeout configuration, fallback or classification included in this slice.
+
+| Criterion | Expected / method | Actual / evidence | Result |
+| --- | --- | --- | --- |
+| IRA-SV12 scoped registry settings | Disposable `mvn.cmd -B -ntp -f .tmp/inc01/r2-breakers/pom.xml compile spring-boot:run` with each exact service YAML. Assert all settings and instance ownership. | `CMS_CB_CONFIG_OK booking-service [CB04, CB03, CB01]` and `CMS_CB_CONFIG_OK cinema-service [CB02]`. All count, rate, threshold, wait and automatic transition properties matched. `.tmp/inc01/r2-breakers/{booking,cinema}/run.log`. | PASS |
+| Scoped IRA-RV14 independence | In disposable Booking registry, record five failures in CB03, expect CB03 OPEN and CB04 CLOSED. | Assertion passed before the Booking success marker. No protected transport calls exercised. | PASS |
+| Actual Maven module configuration | `backend/mvnw.cmd -B -ntp -pl booking-service,cinema-service verify dependency:tree -DoutputFile=target/inc01-r2-dependencies.txt`. Expect both modules to resolve the non-reactive starter, with no WebFlux and resource YAML matching the probe. | Both builds succeeded, Spring Cloud starter 5.0.3 and Resilience4j 2.3.0 resolved under the imported BOM. Packaged YAML matched. `.tmp/inc01/r2-breakers/reactor.log` and module target dependency reports. Maven time 2.746 s. Final targeted verify after trimming trailing blank lines also passed in 2.078 s. See final-verify.log. | PASS |
+
+No repair attempts for this slice. No full GSR-R03 or runtime gate closure. Owner review pending.
+
+## Checkpoint disposition
+
+Independent eligible work completed for this checkpoint. Remaining work is recorded in [execution state](../../execution/EXECUTION_STATE.md). Request approved §7.2.7 Java base package/tree, §5.9 per-column physical rules and approved application/migration account and privilege decisions. Recover additional task-specific constraints and criteria where affected. Preserve MySQL80, the pinned technical baseline and inherited blockers. No deployable full system, release acceptance, merge or INC02 activity.
+
+Human effort Unknown. Total active automated time Unknown. Commands, scoped results and known timing are recorded above.
