@@ -97,3 +97,15 @@ The initial Gateway probe treated the expected 404 as an execution error because
 CMP-IP05/IP06 received new scoped physical evidence from User/Cinema/Payment metadata and constraints. Full VAL-R03 remains incomplete because Booking's payment key comparison is unspecified, some limits remain unverified and exhaustive field coverage is incomplete. Downstream OAS/RTM gates remain blocked.
 
 At 00:18 ICT C: had 0.24 GiB free, down from 3.20 GiB at 00:11. F: had 127.09 GiB free. Stopped additional resource-consuming probes. Human effort and total active automation time Unknown. Owner review pending.
+
+## MVP authentication foundation checkpoint — 2026-11-28 ICT
+
+Owner authorized cross-increment approved MVP work from 6242b03, keeping existing SIC gates. F: CMS shell, Java 21, Maven Wrapper 3.9.16. See the execution state for per-task SIC. C: free at 00:47 ICT was 7.623 GiB and F: 127.093 GiB.
+
+| Slice | Expected and actual | Verification |
+| --- | --- | --- |
+| USR-IP03-T01 | Read-only normalized email lookup, exact BCrypt password matching, no truncation, generic failure. | PASS, two tests, no failures. `mvnw.cmd -B -ntp -pl user-service test -Dtest=CredentialsAuthenticatorTest`, 5.900 s. |
+| USR-IP03-T02 | External PKCS#8 RSA key, RS256, positive int64 subject string, approved claims and 1800 s TTL. | PASS, two real RSA tests, including wrong public key and missing/undersized key. `mvnw.cmd -B -ntp -pl user-service test -Dtest=JwtTokenIssuerTest`, 4.036 s. First test attempt used a URL accessor for the plain-string issuer and was repaired without changing the contract. |
+| XSP-IP03-T01 | Verify RS256/issuer/audience/key/subject/expiry with 30 s skew. | PASS for decoder foundation: all five modules compiled and one Gateway reactive plus one User servlet signed-token test passed. `mvnw.cmd -B -ntp -pl api-gateway,user-service,cinema-service,booking-service,payment-service test -Dtest=JwtVerificationConfigurationTest -Dsurefire.failIfNoSpecifiedTests=false`, 11.309 s. No route/RBAC/ownership or login endpoint PASS. |
+
+Native logs `.tmp/inc01/mvp-auth/{credentials,jwt,verify-jwt}.log` and Surefire reports under the owning modules' targets. Signing startup uses `CMS_USER_JWT_PRIVATE_KEY_PATH` only in User. All verification modules read `CMS_JWT_PUBLIC_KEY_PATH`; no keys are committed. Prior database verification reused for the foundation. Human effort and aggregate automation time Unknown.

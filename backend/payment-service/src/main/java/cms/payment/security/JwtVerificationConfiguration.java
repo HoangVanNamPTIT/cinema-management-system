@@ -1,0 +1,58 @@
+package cms.payment.security;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.converter.RsaKeyConverters;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+
+@Configuration(proxyBeanMethods = false)
+class JwtVerificationConfiguration {
+    @Bean
+    JwtDecoder userJwtDecoder(@Value("${CMS_JWT_PUBLIC_KEY_PATH}") String keyPath) {
+        try (var input = Files.newInputStream(Path.of(keyPath))) {
+            var key = RsaKeyConverters.x509().convert(input);
+            if (key == null || key.getModulus().bitLength() < 2048) {
+                throw new IllegalArgumentException("Expected RSA public key of at least 2048 bits");
+            }
+            var decoder = NimbusJwtDecoder.withPublicKey(key).signatureAlgorithm(SignatureAlgorithm.RS256).build();
+            decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                    new JwtTimestampValidator(Duration.ofSeconds(30)), JwtVerificationConfiguration::validateClaims));
+            return decoder;
+        } catch (IOException | IllegalArgumentException failure) {
+            throw new IllegalStateException("Unable to load the CMS JWT verification key");
+        }
+    }
+
+    private static OAuth2TokenValidatorResult validateClaims(Jwt jwt) {
+        String role = jwt.getClaimAsString("role");
+        boolean valid = "cms-user-service".equals(jwt.getClaimAsString("iss"))
+                && jwt.getAudience() != null && jwt.getAudience().contains("cms-api")
+                && positiveCanonicalId(jwt.getSubject())
+                && jwt.getIssuedAt() != null && jwt.getExpiresAt() != null
+                && jwt.getId() != null && !jwt.getId().isBlank()
+                && ("CUSTOMER".equals(role) || "ADMIN".equals(role));
+        return valid ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Invalid CMS JWT claims", null));
+    }
+
+    private static boolean positiveCanonicalId(String subject) {
+        try {
+            long id = Long.parseLong(subject);
+            return id > 0 && Long.toString(id).equals(subject);
+        } catch (NumberFormatException failure) {
+            return false;
+        }
+    }
+}
