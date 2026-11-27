@@ -1,6 +1,22 @@
 spring:
   application:
     name: cinema-service
+  datasource:
+    url: ${CMS_CINEMA_DB_URL}
+    username: ${CMS_CINEMA_DB_USERNAME:cms_cinema_app}
+    password: ${CMS_CINEMA_DB_PASSWORD}
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  flyway:
+    url: ${CMS_CINEMA_DB_URL}
+    user: ${CMS_CINEMA_FLYWAY_USER:cms_cinema_migration}
+    password: ${CMS_CINEMA_FLYWAY_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
 server:
   port: 8082
 

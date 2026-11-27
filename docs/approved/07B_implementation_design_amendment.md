@@ -1,0 +1,52 @@
+# 07B — Implementation Design Amendment
+
+Status: Approved by owner, 2026-11-27. Decisions FIX-DEC01–11. Applies to INC01 and subsequent affected slices. This is targeted supersession of missing implementation details, not recovery of historical §7.2.7 or §5.9. Preserve all existing FR, API, DB, TX, ADR, AM-07A, WBS and acceptance identifiers and unaffected constraints. Sources: 05_database_design.md §§2, 5.9 references and migration guidance; 07_technology_foundation.md repository layout and §7.2.7 gap; 07A_blocker_resolution.md AM-07A-11/12; 07_wbs_scheduling.md dependency register and delivery views; 07_codex_implementation_handoff.md SIC01–10. Controlled prior baseline 8d58b51279627310a59c72c05a802cbed315e723; reviewed foundation 65cf5a0; remote handoff checkpoint e6f23fa; reported local checkpoint d41784e (not independently reviewed).
+
+## FIX-01 — Package naming
+
+**FIX-DEC01 (Approved).** Keep Maven group cms. Base packages and entry points:
+
+| Module | Package | Entry point |
+|---|---|---|
+| api-gateway | cms.gateway | ApiGatewayApplication |
+| user-service | cms.user | UserServiceApplication |
+| cinema-service | cms.cinema | CinemaServiceApplication |
+| booking-service | cms.booking | BookingServiceApplication |
+| payment-service | cms.payment | PaymentServiceApplication |
+
+**FIX-DEC02 (Approved).** Package by feature, with technical subpackages as needed (controller, service, repository, entity, dto); service-local config/security/exception packages where useful. No empty scaffolding requirement, shared business module or cross-service imports. Verify entry point/component scanning and dependency boundaries in affected slices.
+
+## FIX-02 — Database rules
+
+**FIX-DEC03 (Approved).** Default character set utf8mb4; default collation utf8mb4_0900_ai_ci for descriptive text, movie titles, full names and other text. Email, genre and room names use utf8mb4_0900_as_ci; retain existing normalization and uniqueness rules. UUID, enum/status, seat code and password hash use CHARACTER SET ascii COLLATE ascii_bin. Idempotency key uses ascii_bin only if approved contract restricts it to ASCII; otherwise its comparison rule remains a scoped blocker, not permission to narrow the contract. Validate canonical formats and trailing spaces independently of collation. Preserve existing field-specific rules; report conflicts before affected work.
+
+**FIX-DEC04 (Approved).** Keep existing mappings: numeric IDs and VND Long/BIGINT; UUID/CHAR(36); Integer/INT; Instant/DATETIME(6) UTC; LocalDate/DATE; Boolean/BOOLEAN; enum string/VARCHAR; typed structured context/JSON. Preserve nullability, lengths, signedness, generated columns, local FK and transaction constraints. InnoDB, READ COMMITTED, Flyway, Hibernate validate; no cross-DB access or HTTP under locks.
+
+**FIX-DEC05 (Approved).** Use approved DB/API limits without inventing missing historical values. Unicode length by code points, checked arithmetic, required strings nonblank, reject excess durable timestamp precision and out-of-range input; no silent truncation. Confirmed DB widths: email254, full_name150, phone20, movie title255, genre/room name100, seat code20, poster URL1024, idempotency key128. Registration password minimum8 and maximum72 UTF-8 bytes; 1–6 seats; hold300 seconds. The approved proposal also listed ticket price 1–10,000,000 VND and order total max60,000,000 VND as existing limits; their historical provenance was not verified in the inspected DB/API sources. Do not introduce these caps as historical requirements or new constraints without resolving that discrepancy with owner. Missing room dimensions, duration, pagination and phone format limits remain scoped blockers when required. Physical column capacity is not automatically an API validation rule.
+
+**FIX-DEC06 (Approved).** Per-service src/main/resources/db/migration/V1__create_initial_schema.sql, subsequent V<n>__<description>.sql. Independent version sequences; no editing applied migrations or automatic clean/repair/baseline. DB-AM-ROOM-01 fresh/legacy distinction remains; no inferred legacy history.
+
+**FIX-DEC07 (Approved).** Verify affected schema on actual MySQL 8.4 using Flyway, metadata and targeted tests for types, lengths, collations, PK/FK/UQ/CHECK/generated columns. Hibernate validate required but insufficient alone. No H2 substitution. Preserve native evidence and scoped PASS/FAIL/Blocked/Not Executed.
+
+## FIX-03 — Accounts and privileges
+
+**FIX-DEC08 (Approved).** Keep approved DB names:
+
+| Database | Runtime | Migration |
+|---|---|---|
+| user_db | cms_user_app | cms_user_migration |
+| cinema_db | cms_cinema_app | cms_cinema_migration |
+| booking_db | cms_booking_app | cms_booking_migration |
+| payment_db | cms_payment_app | cms_payment_migration |
+
+**FIX-DEC09 (Approved).** Runtime SELECT/INSERT/UPDATE and DELETE only as required by owned business operations. Migration SELECT/INSERT/UPDATE, CREATE/ALTER and DELETE/DROP/INDEX/REFERENCES only as required by approved migrations, including Flyway metadata. Scope to owned DB; no global administration, CREATE USER, GRANT OPTION or cross-DB access. Provision accounts using separate administrative setup, not service credentials. Verify positive and negative access, including runtime DDL denial. Exact grants must reflect actual approved migration/operation needs; do not broaden to resolve a failed test.
+
+**FIX-DEC10 (Approved).** External configuration for separate Flyway and runtime datasource credentials; no real secrets in Git/logs/frontend, no Gateway DB credentials. Preserve existing MySQL80 and host port 3306. Isolated approved MySQL container verification only under existing authorization. No new secret-management infrastructure.
+
+## FIX-04 — Execution ordering
+
+**FIX-DEC11 (Approved).** Delivery views are not dependency barriers. Complete eligible INC01 work, record remaining blocked tasks and review a Partial — Dependency Blocked checkpoint if necessary. Separately authorize required INC02 predecessor work, including USR03-T02 and its prerequisites, then return to XSP03-T01 (XSP-IP03-T01 in r2 handoff). Preserve dependency; no mock JWT PASS, no automatic cross-increment authorization, no false Completed. Push/PR at the authorized INC01 review checkpoint, including a partial checkpoint if owner explicitly permits; no merge without owner approval.
+
+## Activation and residual gates
+
+These decisions resolve the named design gaps only to the extent specified. Apply SIC01–09 per slice and existing conditional SIC10 boundaries; no blanket authorization, no blanket closure of 16 inherited blockers. Missing historical criteria, provenance, exact API limits, idempotency comparison if unresolved, legacy migration, security and release gates remain applicable. Do not rerun valid evidence; verify changed behavior and affected dependencies. Maintain ACTIVE_HANDOFF.md and EXECUTION_STATE.md; no redundant handoff files. Report source conflicts and stop affected work while continuing independent eligible work. No runtime PASS or owner acceptance of d41784e is asserted by this amendment.
