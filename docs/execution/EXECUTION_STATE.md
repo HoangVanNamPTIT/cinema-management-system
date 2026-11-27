@@ -5,7 +5,7 @@ Initial state — 2026-11-27
 - Authorization: Not Granted
 - WBS: 45 packages, 133 tasks; 0 completed packages, 0 authorized packages
 - Implementation / phase 8: Not Started
-- Last verified governance baseline: 208e2b6bc21ad7b7f4e094dc532c2b9b7e3f5fcb (pre-TSM)
+- Last verified governance baseline: d26bb9d4d56ba5d17145afb146b9934ea2d5b76d (TSM synchronization verified; AV synchronization pending)
 - Evidence / PR / repair attempts: None
 - Blockers: inherited conditions in docs/approved/00_project_status.md remain active as applicable
 - Next candidate: ENV-PREFLIGHT-01 (read-only; separate authorization required)

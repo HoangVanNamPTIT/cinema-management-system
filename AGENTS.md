@@ -73,3 +73,18 @@ TSM-DEC01 file-based management; TSM-DEC02 WBS authoritative for tasks/dependenc
 - Use WBS IDs and lifecycle: Not Started, Ready, In Progress, Implemented, Under Verification, Completed; Blocked as applicable; non-code tasks skip Implemented. Preserve DoD and distinguish implementation, verification and owner acceptance.
 - Track only activated or changed tasks. Record slice/task IDs, status, dependencies/blockers, evidence paths, revisions/PR, review, repair attempts and next eligible candidate. Update at slice start/end, blocker, session end and review; batch task updates at checkpoints. State changes require authorized file scope; commit/push only when expressly authorized.
 - Resume only after reconciling state with actual working tree, evidence and valid handoff. Stop affected work on discrepancies; independent eligible authorized work may continue. No automatic next increment or self-acceptance. Operational files stay in repository, not Project Sources.
+
+## Automated Verification v1.0 — Approved (2026-11-27)
+AV-DEC01 Lean Automated Verification; AV-DEC02 reuse VAC, DoD and approved testing plans; AV-DEC03 targeted verification first; AV-DEC04 impact-based regression; AV-DEC05 authorized scoped repair; AV-DEC06 maximum three repair attempts per defect (EG-DEC08); AV-DEC07 native test artifacts; AV-DEC08 concise traceable evidence; AV-DEC09 Minimal Output Mode; AV-DEC10 separate verification and acceptance; AV-DEC11 local automated verification, no GitHub Actions CI in current scope; AV-DEC12 no new framework or orchestrator.
+
+- Follow applicable VAC, DoD and approved testing plans. Run only authorized verification. Prefer targeted tests first; expand according to impact, dependencies, risk and acceptance criteria.
+- Reuse approved candidate tools subject to compatibility evidence and native reports. No unapproved dependencies, GitHub Actions CI or custom test orchestrator.
+- Diagnose failures and apply scoped corrections under valid authorization; maximum three repair attempts per same defect. Never weaken contracts, assertions, constraints or security to obtain PASS.
+- Record concise traceable evidence using the existing result template and mandatory evidence fields. Preserve failed, blocked and unexecuted criteria; reverify affected criteria after changes. Retain sanitized necessary artifacts under docs/evidence/; do not commit entire target directories or large logs.
+- Stop affected work on critical defects, contract gaps, incompatibility, missing prerequisites or repair-limit exhaustion. Successful tests do not imply owner acceptance.
+
+## Minimal Output Mode
+- Avoid routine narration, progress commentary and redundant explanations. Do not reproduce code, diffs, logs or evidence in chat.
+- Record required state and evidence using concise repository references and native test artifacts.
+- Final response: DONE, PARTIAL: reason, BLOCKED: reason, or APPROVAL REQUIRED: reason. Use DONE only when required deliverables and evidence are recorded; it does not imply acceptance.
+- Explain details only when requested or needed for an approval decision. Output minimization must not weaken authorization, traceability, verification or evidence requirements.
