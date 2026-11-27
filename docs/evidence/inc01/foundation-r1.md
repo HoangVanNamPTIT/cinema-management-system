@@ -42,3 +42,15 @@ Final resource checkpoint at 23:07 ICT: F: 127.56 GiB free, C: 3.15 GiB free, 5.
 Authorized group executed and verified. Owner review and acceptance pending. No out-of-scope service code, production startup, container changes, application migrations, approved document changes, or phase 8 activity. All inherited blockers remain as applicable. Full INC01 is incomplete. No further slice is authorized. Local review diff is the feature branch against the approved base. Push/PR checkpoint has not been reached.
 
 Human effort and total automated time Unknown. Measured command timings are recorded above. Elapsed window approximately 23:02–23:08 ICT.
+
+## Foundation verification evidence reused
+
+Commit `65cf5a041df3b9abbd913a830afd1bd0480edf9b` received a PASS in static review, with no code changes requested. This records the review result. Formal owner acceptance, where required, remains separate. The native logs below are local, ignored work products. The linked foundation record contains commands, environment, timestamps and per-slice evidence.
+
+| Slice | Native output and result | Local artifact |
+| --- | --- | --- |
+| XSP01-T02 | PASS. Both Maven probes reported `BUILD SUCCESS`. Their `CMS_WEB_PROBE_OK` markers identified the reactive and servlet web server contexts. | `.tmp/inc01/gateway/run.log:961` and `.tmp/inc01/mvc/run.log:463`, with corresponding `dependencies.txt` files. |
+| XSP01-T01 | PASS. Maven reactor reported six `SUCCESS` entries and `BUILD SUCCESS`. The dependency check recorded `CMS_REACTOR_BOUNDARIES_OK`. | `.tmp/inc01/reactor.log:162`, `.tmp/inc01/reactor-boundaries.txt` and each module's `target/inc01-dependencies.txt`. |
+| XSP01-T03 | PASS. Five `CMS_CONFIG_OK` markers confirmed ports 8080–8084 and matching application names. The User probe bound ephemeral port 57879 with `SERVER_PORT=0`. The resource-processing reactor reported `BUILD SUCCESS`. | `.tmp/inc01/config-<module>.log`, `.tmp/inc01/config-env-override.log:461` and `.tmp/inc01/reactor-config.log:146`. Disposable probes exercised startup. |
+
+No verification commands were rerun for this review.
