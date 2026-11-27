@@ -1,5 +1,26 @@
 # CMS Codex Implementation Handoff v1.0
 
+## Approved Execution Governance v1.0 — 2026-11-27
+EG-DEC01–12 Approved by user. This scoped amendment supersedes conflicting operational clauses only (CIH-DEC04,06,13,14,17,19–21,23,25,26); historical text and technical baselines remain normative otherwise. No implementation authorization granted.
+
+| ID | Approved policy |
+|---|---|
+| EG-DEC01 | Controlled Increment-based Agentic Execution (CIAE) |
+| EG-DEC02 | Owner authorizes and accepts; ChatGPT prepares/reviews; Codex executes |
+| EG-DEC03 | Explicit enumerated slices within one increment or subset; no blanket authorization |
+| EG-DEC04 | SIC01–09 evidence per slice; SIC10 conditional advance authorization tied to exact handoff revision and baseline, effective only when SIC01–09 satisfied |
+| EG-DEC05 | Sequential eligible tasks may continue within valid authorized boundary; no new dependency barriers |
+| EG-DEC06 | GitHub handoff and feedback; authorized synchronization only |
+| EG-DEC07 | Feature branch and PR review; commit/push/PR only if expressly permitted |
+| EG-DEC08 | One active increment and one executing slice; maximum three repair attempts per same defect; then stop affected work and report |
+| EG-DEC09 | Reuse verified context, targeted reads/tests, concise evidence; no weakening gates |
+| EG-DEC10 | Owner acceptance and merge approval; no self-acceptance or auto-merge |
+| EG-DEC11 | Preserve technical baseline, WBS, DBC/PPR/VAC, all blockers and risk/effort/schedule |
+| EG-DEC12 | No custom orchestrator; human triggers Codex and ChatGPT review |
+
+Handoff must enumerate slice IDs, WBS, exact source revisions, permitted action categories/files, deliverables, acceptance, verification, restrictions and owner approval reference. Installation/downloads/dependency resolution/build/container/migration/test/Git permissions remain explicit. Codex records SIC01–09 and conditional SIC10 applicability before each slice; missing evidence blocks affected work. No self-acceptance: where a prerequisite requires accepted/verified work, stop until that requirement is actually met. Independent eligible authorized work may continue. Report per-slice status and evidence, consolidated at boundary or blocker; retain original evidence schema and actual effort. Review feedback may trigger bounded in-scope repair under still-valid authorization, otherwise request approval. No force push. Reassess changed baseline/contracts/prerequisites; stop on critical defects, incompatibility, resource exhaustion or scope expansion. No next unauthorized slice/increment. No automatic phase 8. Token budget TBD. GitHub cannot trigger local Codex by itself.
+
+
 Approved by user — 2026-11-27. Planning Completed with Conditions. No implementation authorization. Latest status in 00_project_status.md; approved technical contracts and scoped amendments remain normative.
 
 ## 1. Project baseline and authority

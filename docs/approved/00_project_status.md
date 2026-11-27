@@ -1,5 +1,11 @@
 # Project Sources — Consolidated edition
 
+## EG v1.0 amendment — Approved
+See 07_codex_implementation_handoff.md, Approved Execution Governance v1.0. Conflicting single-slice stop/authorization wording below is superseded only for explicitly enumerated conditionally authorized groups. Preserve per-slice criteria and evidence.
+
+EG-DEC01–12 approved 2026-11-27; BOOTSTRAP-01 accepted on reported evidence; GitHub read access and main baseline b4139c46327b024720768d3c676d642ed99d4a57 confirmed before amendment. Governance only; 0/45 authorized, implementation and phase 8 Not Started. ENV-PREFLIGHT-01 not executed. Project Sources replacement and repository synchronization require verification; no claim of completed sync. Next: verify governance sync, then separately authorized read-only preflight. All inherited conditions retained.
+
+
 Expected inventory: 22 files after manual replacement/addition. Latest authoritative disposition supersedes historical progress only; approved technical contracts remain normative. Evidence archive CMS_source_archive.zip unavailable.
 
 ## Latest authoritative disposition — 7.6 / phase 7 closure (2026-11-27)

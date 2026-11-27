@@ -1,13 +1,13 @@
 # AGENTS.md — CMS
 
 ## Project Context
-Microservices-Based Cinema Management System. ChatGPT prepares design, planning and review; developer approves; Codex implements and verifies only explicitly authorized slices.
+Microservices-Based Cinema Management System. ChatGPT prepares design, planning and review; developer approves; Codex implements and verifies only explicitly authorized slices or enumerated groups under EG v1.0.
 
 ## Authoritative Sources
 Read docs/approved/00_project_status.md first, then applicable approved documents, docs/contracts/*.yaml and docs/handoff/ handoff. Project Sources are authoritative; repository copies are controlled snapshots. Latest disposition supersedes historical progress only; approved amendments supersede affected clauses only. Do not overwrite approved documents or YAML with generated output. Report missing/partial/conflicting sources; recover exact relevant details before affected work. Do not invent requirements or historical IDs.
 
 ## Implementation Authorization
-Require explicit slice ID, handoff revision, source baseline, SIC01–09 assessment, SIC10 user authorization, allowed actions/files, deliverables, restrictions and verification scope. DBC before affected code; PPR before dependent work; VAC during/after authorized implementation. Without authorization, only explicitly requested read-only inspection is allowed. No automatic next slice. Authorization for code does not imply installation, dependency changes, build, container startup, migration, commit, push or merge.
+Require explicit slice ID, handoff revision, source baseline, SIC01–09 assessment, SIC10 user authorization, allowed actions/files, deliverables, restrictions and verification scope. DBC before affected code; PPR before dependent work; VAC during/after authorized implementation. Without authorization, only explicitly requested read-only inspection is allowed. Continue only eligible enumerated slices under valid conditional SIC10; no automatic unauthorized next slice. Authorization for code does not imply installation, dependency changes, build, container startup, migration, commit, push or merge.
 
 ## Architectural Constraints
 Monorepo; five independent Java apps (Gateway and four business services), React SPA. Gateway reactive only; business apps MVC. Private service-owned data, DTOs, migrations and tests; no cross-service imports, shared business module or cross-database access. Preserve approved APIs, transactions, security and resilience. Use approved candidate stack subject to compatibility evidence; no arbitrary version changes or compatibility bypass.
@@ -22,10 +22,29 @@ Use applicable VAC and lowest sufficient verification level. Record criterion, s
 Stop affected work on missing authorization, sources, prerequisites, contract gaps/conflicts, incompatibility, critical defects, resource exhaustion or scope changes. Report failure and impact. Independent work only if separately eligible and authorized. Deadline is not a waiver.
 
 ## Completion and Reporting
-Use docs/handoff/implementation_result_template.md. Report scope, diff, tests, evidence, defects, residual conditions and actual human effort separately from automated time. Unknown measurements remain Unknown. Do not self-accept, close blockers, change baselines or authorize another slice. Stop after reporting.
+Use docs/handoff/implementation_result_template.md. Report scope, diff, tests, evidence, defects, residual conditions and actual human effort separately from automated time. Unknown measurements remain Unknown. Do not self-accept, close blockers, change baselines or authorize another slice. Stop at authorized group boundary or affected blocker; report per-slice evidence and consolidated results.
+
+## Approved Execution Governance v1.0 — 2026-11-27
+EG-DEC01–12 Approved by user. This scoped amendment supersedes conflicting operational clauses only (CIH-DEC04,06,13,14,17,19–21,23,25,26); historical text and technical baselines remain normative otherwise. No implementation authorization granted.
+
+| ID | Approved policy |
+|---|---|
+| EG-DEC01 | Controlled Increment-based Agentic Execution (CIAE) |
+| EG-DEC02 | Owner authorizes and accepts; ChatGPT prepares/reviews; Codex executes |
+| EG-DEC03 | Explicit enumerated slices within one increment or subset; no blanket authorization |
+| EG-DEC04 | SIC01–09 evidence per slice; SIC10 conditional advance authorization tied to exact handoff revision and baseline, effective only when SIC01–09 satisfied |
+| EG-DEC05 | Sequential eligible tasks may continue within valid authorized boundary; no new dependency barriers |
+| EG-DEC06 | GitHub handoff and feedback; authorized synchronization only |
+| EG-DEC07 | Feature branch and PR review; commit/push/PR only if expressly permitted |
+| EG-DEC08 | One active increment and one executing slice; maximum three repair attempts per same defect; then stop affected work and report |
+| EG-DEC09 | Reuse verified context, targeted reads/tests, concise evidence; no weakening gates |
+| EG-DEC10 | Owner acceptance and merge approval; no self-acceptance or auto-merge |
+| EG-DEC11 | Preserve technical baseline, WBS, DBC/PPR/VAC, all blockers and risk/effort/schedule |
+| EG-DEC12 | No custom orchestrator; human triggers Codex and ChatGPT review |
+
+Handoff must enumerate slice IDs, WBS, exact source revisions, permitted action categories/files, deliverables, acceptance, verification, restrictions and owner approval reference. Installation/downloads/dependency resolution/build/container/migration/test/Git permissions remain explicit. Codex records SIC01–09 and conditional SIC10 applicability before each slice; missing evidence blocks affected work. No self-acceptance: where a prerequisite requires accepted/verified work, stop until that requirement is actually met. Independent eligible authorized work may continue. Report per-slice status and evidence, consolidated at boundary or blocker; retain original evidence schema and actual effort. Review feedback may trigger bounded in-scope repair under still-valid authorization, otherwise request approval. No force push. Reassess changed baseline/contracts/prerequisites; stop on critical defects, incompatibility, resource exhaustion or scope expansion. No next unauthorized slice/increment. No automatic phase 8. Token budget TBD. GitHub cannot trigger local Codex by itself.
 
 ## Execution Efficiency
-
 - Reuse verified context when the baseline is unchanged. Avoid redundant reads, searches and checks.
 - Load only task-relevant documents, sections and code. Expand context only when required for correctness or traceability.
 - Prefer targeted searches and bounded file reads over full repository scans.

@@ -1,5 +1,11 @@
 # CMS Implementation Handoff
 
+## EG v1.0 amendment — Approved
+See 07_codex_implementation_handoff.md, Approved Execution Governance v1.0. Conflicting single-slice stop/authorization wording below is superseded only for explicitly enumerated conditionally authorized groups. Preserve per-slice criteria and evidence.
+
+Group ID / increment / enumerated slice IDs / revision / baseline / owner approval: Not Granted. Repeat sections 1–6 per slice; record permitted action categories and conditional SIC10 activation evidence before execution. Continue only eligible authorized slices; report at boundary or blocker.
+
+
 Approved by user — 2026-11-27. Planning Completed with Conditions. No implementation authorization. Latest status in 00_project_status.md; approved technical contracts and scoped amendments remain normative.
 
 ## 1. Identity and authority
