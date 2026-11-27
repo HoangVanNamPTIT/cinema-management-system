@@ -53,3 +53,15 @@ Handoff must enumerate slice IDs, WBS, exact source revisions, permitted action 
 - Run targeted verification first. Expand only when required by dependencies, risk or acceptance criteria.
 - Keep plans and reports concise. Reference files, diffs and evidence instead of reproducing full content.
 - Efficiency must not weaken authorization, approved contracts, security, traceability or verification requirements.
+
+## Context Engineering v1.0 — Approved
+
+CE-DEC01–08 approved by user on 2026-11-27. Apply lean, four-layer context routing: agent instructions; project status and authorized handoff; task-specific approved knowledge; affected code, tests and evidence. Use progressive loading and baseline-aware reuse. Keep prompts short and reference the handoff. No RAG, vector database, custom indexing or separate context document.
+
+- Start with project status and the authorized handoff. Reuse verified context while the baseline remains valid.
+- Resolve task IDs through WBS and load only applicable requirements, architecture, database, API, technology, blockers and verification sections.
+- Use exact requirement, API, transaction, dependency and task IDs for targeted searches.
+- Read only affected source files, tests and dependencies. Expand context when required for correctness or traceability.
+- Do not duplicate approved documents in prompts or generated summaries. Reference authoritative paths and IDs.
+- Preserve execution state and evidence across sessions. Revalidate affected context after baseline changes.
+- Missing or conflicting context blocks affected work. Context efficiency never overrides authorization, prerequisites or verification.

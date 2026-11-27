@@ -1,5 +1,10 @@
 # Project Sources — Consolidated edition
 
+## Context Engineering v1.0 — Approved (2026-11-27)
+CE-DEC01 Lean Context Engineering; CE-DEC02 four context layers; CE-DEC03 task/contract ID routing; CE-DEC04 progressive loading; CE-DEC05 baseline-aware reuse; CE-DEC06 short handoff-referencing prompts; CE-DEC07 no RAG/vector database/custom indexing; CE-DEC08 use AGENTS.md, no separate context document. Operational rules in AGENTS.md.
+
+EG-SYNC-01: GitHub main commit 7a081056bc84dccb6110b3b056108f50c76183fc and five-document diff verified; Project Sources replacement user-confirmed, byte equality and local working tree not independently verified. Step 2 Completed with Conditions. Step 3 approved; two-document amendment prepared, synchronization pending. No implementation authorization, no new technical PASS, ENV-PREFLIGHT-01 not executed. Token savings not measured. All inherited blockers, conditions and baselines retained. Next: verify CE synchronization, then seek approval for Task & State Management.
+
 ## EG v1.0 amendment — Approved
 See 07_codex_implementation_handoff.md, Approved Execution Governance v1.0. Conflicting single-slice stop/authorization wording below is superseded only for explicitly enumerated conditionally authorized groups. Preserve per-slice criteria and evidence.
 
