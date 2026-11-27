@@ -16,9 +16,11 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @RestController
 class LoginController {
@@ -29,19 +31,32 @@ class LoginController {
     private final JwtTokenIssuer issuer;
     private final Validator validator;
     private final UserHttpProblems problems;
+    private final JsonMapper json;
 
     LoginController(CredentialsAuthenticator authenticator, JwtTokenIssuer issuer, Validator validator,
-                    UserHttpProblems problems) {
+                    UserHttpProblems problems, JsonMapper json) {
         this.authenticator = authenticator;
         this.issuer = issuer;
         this.validator = validator;
         this.problems = problems;
+        this.json = json;
     }
 
     @PostMapping(path = "/api/v1/auth/login", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<LoginResponse> login(@RequestBody JsonNode input, HttpServletRequest request,
-                                        HttpServletResponse response) throws IOException {
+    ResponseEntity<LoginResponse> login(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        JsonNode input;
+        try {
+            input = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(request.getInputStream());
+        } catch (JacksonException failure) {
+            problems.write(request, response, 400, "SYS_INVALID_REQUEST");
+            return null;
+        }
+        if (input == null || input.isMissingNode()) {
+            problems.write(request, response, 400, "SYS_INVALID_REQUEST");
+            return null;
+        }
         if (!input.isObject() || !FIELDS.equals(Set.copyOf(input.propertyNames()))
                 || !input.get("email").isString() || !input.get("password").isString()) {
             problems.write(request, response, 400, "SYS_VALIDATION_FAILED");

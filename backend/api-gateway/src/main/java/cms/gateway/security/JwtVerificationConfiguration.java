@@ -4,11 +4,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.converter.RsaKeyConverters;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -27,8 +27,19 @@ class JwtVerificationConfiguration {
                 throw new IllegalArgumentException("Expected RSA public key of at least 2048 bits");
             }
             var decoder = NimbusReactiveJwtDecoder.withPublicKey(key).signatureAlgorithm(SignatureAlgorithm.RS256).build();
-            decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                    new JwtTimestampValidator(Duration.ofSeconds(30)), JwtVerificationConfiguration::validateClaims));
+            Duration skew = Duration.ofSeconds(30);
+            var timestamp = new JwtTimestampValidator(skew);
+            decoder.setJwtValidator(jwt -> {
+                var claims = validateClaims(jwt);
+                if (claims.hasErrors()) {
+                    return claims;
+                }
+                if (jwt.getExpiresAt().isBefore(Instant.now().minus(skew))) {
+                    return OAuth2TokenValidatorResult.failure(
+                            new OAuth2Error("expired_token", "Expired CMS JWT", null));
+                }
+                return timestamp.validate(jwt);
+            });
             return decoder;
         } catch (IOException | IllegalArgumentException failure) {
             throw new IllegalStateException("Unable to load the CMS JWT verification key");
