@@ -32,6 +32,6 @@ public class CredentialsAuthenticator {
         if (!encoder.matches(password, hash)) {
             return Optional.empty();
         }
-        return account.map(user -> new LoginIdentity(user.id(), user.role()));
+        return account.map(user -> new LoginIdentity(user.id(), user.email(), user.fullName(), user.role()));
     }
 }

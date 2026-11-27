@@ -49,6 +49,14 @@ public class UserAccount {
         return id;
     }
 
+    String email() {
+        return email;
+    }
+
+    String fullName() {
+        return fullName;
+    }
+
     String passwordHash() {
         return passwordHash;
     }

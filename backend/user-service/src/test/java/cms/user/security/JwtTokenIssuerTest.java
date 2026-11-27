@@ -33,7 +33,7 @@ class JwtTokenIssuerTest {
         var pair = rsa(2048);
         var now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         var issuer = JwtSigningConfiguration.fromPkcs8(write(pair), Clock.fixed(now, ZoneOffset.UTC));
-        var account = new LoginIdentity(Long.MAX_VALUE, UserAccount.Role.ADMIN);
+        var account = new LoginIdentity(Long.MAX_VALUE, "fixture@example.invalid", "Fixture", UserAccount.Role.ADMIN);
         var issued = issuer.issue(account);
         var verified = NimbusJwtDecoder.withPublicKey((RSAPublicKey) pair.getPublic()).build()
                 .decode(issued.getTokenValue());

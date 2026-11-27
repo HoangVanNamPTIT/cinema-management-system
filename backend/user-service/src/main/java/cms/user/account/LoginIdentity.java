@@ -1,4 +1,4 @@
 package cms.user.account;
 
-public record LoginIdentity(Long userId, UserAccount.Role role) {
+public record LoginIdentity(Long userId, String email, String fullName, UserAccount.Role role) {
 }
