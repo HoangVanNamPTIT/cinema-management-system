@@ -23,3 +23,14 @@ Stop affected work on missing authorization, sources, prerequisites, contract ga
 
 ## Completion and Reporting
 Use docs/handoff/implementation_result_template.md. Report scope, diff, tests, evidence, defects, residual conditions and actual human effort separately from automated time. Unknown measurements remain Unknown. Do not self-accept, close blockers, change baselines or authorize another slice. Stop after reporting.
+
+## Execution Efficiency
+
+- Reuse verified context when the baseline is unchanged. Avoid redundant reads, searches and checks.
+- Load only task-relevant documents, sections and code. Expand context only when required for correctness or traceability.
+- Prefer targeted searches and bounded file reads over full repository scans.
+- Batch independent tool calls where practical. Avoid redundant commands and excessive log output.
+- Prefer the simplest compliant implementation. Reuse existing code; avoid speculative abstractions and over-engineering.
+- Run targeted verification first. Expand only when required by dependencies, risk or acceptance criteria.
+- Keep plans and reports concise. Reference files, diffs and evidence instead of reproducing full content.
+- Efficiency must not weaken authorization, approved contracts, security, traceability or verification requirements.

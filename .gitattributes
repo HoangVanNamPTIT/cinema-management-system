@@ -1,0 +1,24 @@
+[attr]project-source -text !eol -crlf -filter -ident !working-tree-encoding
+
+/AGENTS.md project-source
+/docs/approved/00_project_status.md project-source
+/docs/approved/01_project_overview.md project-source
+/docs/approved/02_project_scope.md project-source
+/docs/approved/03_business_requirements.md project-source
+/docs/approved/04_system_architecture.md project-source
+/docs/approved/05_database_design.md project-source
+/docs/approved/06_api_design.md project-source
+/docs/approved/07A_blocker_resolution.md project-source
+/docs/approved/07_codex_implementation_handoff.md project-source
+/docs/approved/07_implementation_planning.md project-source
+/docs/approved/07_implementation_readiness.md project-source
+/docs/approved/07_technology_foundation.md project-source
+/docs/approved/07_testing_integration_deployment_planning.md project-source
+/docs/approved/07_wbs_scheduling.md project-source
+/docs/contracts/booking-service.yaml project-source
+/docs/contracts/cinema-service.yaml project-source
+/docs/contracts/payment-service.yaml project-source
+/docs/contracts/user-service.yaml project-source
+/docs/handoff/PILOT-01_handoff.md project-source
+/docs/handoff/implementation_handoff_template.md project-source
+/docs/handoff/implementation_result_template.md project-source
