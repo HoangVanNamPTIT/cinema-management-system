@@ -93,12 +93,12 @@ class BookingPaymentAdmissionMySqlTest {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM tickets WHERE order_id=1", Integer.class));
         assertEquals(result.transactionId().toString(), jdbc.queryForObject("""
                 SELECT payment_transaction_id FROM payment_attempts
-                WHERE status='SUCCESS' AND next_reconciliation_at IS NULL
+                WHERE order_id=1 AND status='SUCCESS' AND next_reconciliation_at IS NULL
                 """, String.class));
     }
 
     @Test
-    void failureRetainsOrReleasesSeatsAccordingToControlAndDeadline() {
+    void failureRetainsOrReleasesSeatsAccordingToControlAndDeadline() throws Exception {
         String url = System.getenv("CMS_BOOKING_PROBE_DB_URL");
         Flyway.configure().dataSource(url, "cms_booking_migration",
                 System.getenv("CMS_BOOKING_FLYWAY_PASSWORD")).load().migrate();
@@ -146,7 +146,12 @@ class BookingPaymentAdmissionMySqlTest {
         seed(jdbc, 5);
         var pending = transaction.execute(scope -> admission.admit(5, 1, UUID.randomUUID().toString(), "SUCCESS"));
         var remote = mock(PaymentRemote.class);
-        var recovery = new BookingPaymentRecovery(jdbc, remote, outcome);
+        var recovery = new BookingPaymentRecovery(jdbc, remote, new BookingPaymentOutcome(jdbc) {
+            @Override
+            void apply(PaymentRemote.Context context, PaymentRemote.Observation observation) {
+                transaction.executeWithoutResult(scope -> super.apply(context, observation));
+            }
+        });
         var origin = URI.create("http://127.0.0.1");
         var correlation = UUID.randomUUID();
         var id = pending.context().paymentAttemptId();
@@ -160,6 +165,36 @@ class BookingPaymentAdmissionMySqlTest {
         assertEquals("PAYMENT_PROCESSING", jdbc.queryForObject("SELECT status FROM booking_orders WHERE id=5", String.class));
         assertEquals("HELD", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=5", String.class));
         verifyNoMoreInteractions(ignoreStubs(remote));
+
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        org.mockito.Mockito.reset(remote);
+        when(remote.query(eq(origin), eq(pending.context()), eq(null), eq(correlation), anyLong()))
+                .thenAnswer(call -> {
+                    entered.countDown();
+                    assertTrue(release.await(5, TimeUnit.SECONDS));
+                    return new PaymentRemote.Observation(PaymentRemote.Kind.NOT_FOUND, null, null, null);
+                });
+        var success = new PaymentRemote.Observation(PaymentRemote.Kind.SUCCESS, UUID.randomUUID(),
+                Instant.now(), Instant.now());
+        when(remote.execute(eq(origin), eq(pending.context()), eq(correlation), anyLong())).thenReturn(success);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() ->
+                    recovery.reconcile(origin, id, correlation, PaymentTransport.workflowDeadline()));
+            try {
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                executor.submit(() -> recovery.reconcile(origin, id, correlation, PaymentTransport.workflowDeadline()))
+                        .get(5, TimeUnit.SECONDS);
+            } finally {
+                release.countDown();
+            }
+            first.get(10, TimeUnit.SECONDS);
+        }
+        var sequence = org.mockito.Mockito.inOrder(remote);
+        sequence.verify(remote).query(eq(origin), eq(pending.context()), eq(null), eq(correlation), anyLong());
+        sequence.verify(remote).execute(eq(origin), eq(pending.context()), eq(correlation), anyLong());
+        sequence.verifyNoMoreInteractions();
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM tickets WHERE order_id=5", Integer.class));
     }
 
     private static void seed(JdbcTemplate jdbc, long id) {

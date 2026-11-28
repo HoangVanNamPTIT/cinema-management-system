@@ -4,7 +4,9 @@ import java.net.URI;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +15,7 @@ class BookingPaymentRecovery {
     private final JdbcTemplate jdbc;
     private final PaymentRemote remote;
     private final BookingPaymentOutcome outcome;
+    private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
 
     BookingPaymentRecovery(JdbcTemplate jdbc, PaymentRemote remote, BookingPaymentOutcome outcome) {
         this.jdbc = jdbc;
@@ -28,7 +31,28 @@ class BookingPaymentRecovery {
                 """, (row, index) -> UUID.fromString(row.getString("id")));
     }
 
+    void executeInitial(URI origin, PaymentRemote.Context context, UUID correlation, long deadline) {
+        UUID id = context.paymentAttemptId();
+        if (inFlight.add(id)) {
+            try {
+                applyOrRecord(context, remote.execute(origin, context, correlation, deadline));
+            } finally {
+                inFlight.remove(id);
+            }
+        }
+    }
+
     void reconcile(URI origin, UUID attemptId, UUID correlation, long deadline) {
+        if (inFlight.add(attemptId)) {
+            try {
+                reconcileClaimed(origin, attemptId, correlation, deadline);
+            } finally {
+                inFlight.remove(attemptId);
+            }
+        }
+    }
+
+    private void reconcileClaimed(URI origin, UUID attemptId, UUID correlation, long deadline) {
         var snapshot = read(attemptId);
         if (snapshot == null) {
             return;
@@ -46,9 +70,13 @@ class BookingPaymentRecovery {
                 observed = new PaymentRemote.Observation(PaymentRemote.Kind.CONTEXT_MISMATCH, null, null, null);
             }
         }
+        applyOrRecord(snapshot.context(), observed);
+    }
+
+    private void applyOrRecord(PaymentRemote.Context context, PaymentRemote.Observation observed) {
         switch (observed.kind()) {
-            case SUCCESS, FAILED -> outcome.apply(snapshot.context(), observed);
-            default -> record(attemptId, observed);
+            case SUCCESS, FAILED -> outcome.apply(context, observed);
+            default -> record(context.paymentAttemptId(), observed);
         }
     }
 
