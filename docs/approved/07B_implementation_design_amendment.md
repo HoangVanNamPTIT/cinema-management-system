@@ -58,3 +58,5 @@ These decisions resolve the named design gaps only to the extent specified. Appl
 - **FIX-DEC14.** Ticket price has an inclusive maximum of 10,000,000 VND. Order total, and its matching payment amount, have an inclusive maximum of 60,000,000 VND. Keep positive signed int64 values and checked arithmetic.
 
 These decisions supersede FIX-DEC05's open pagination, room-capacity and monetary-limit clauses only. Existing physical types, unrelated limits and unresolved historical details remain in force.
+
+**FIX-DEC15 (Owner approved).** APID-452 / CS07: initial DRAFT-to-PUBLISHED preserves scheduleVersion; repeated PUBLISHED with idle guard is a no-op preserving version and timestamps. Actual schedule edits retain approved versioning. C01 exposes the current authoritative version.

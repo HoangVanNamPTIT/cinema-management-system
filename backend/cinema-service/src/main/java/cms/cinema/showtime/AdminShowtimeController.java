@@ -6,6 +6,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import java.io.IOException;
+import cms.cinema.web.CinemaRequestException;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -13,10 +17,22 @@ import org.springframework.web.bind.annotation.RestController;
 class AdminShowtimeController {
     private final AdminShowtimeQuery showtimes;
     private final CinemaHttpProblems problems;
+    private final ShowtimePublication publication;
 
-    AdminShowtimeController(AdminShowtimeQuery showtimes, CinemaHttpProblems problems) {
+    AdminShowtimeController(AdminShowtimeQuery showtimes, CinemaHttpProblems problems, ShowtimePublication publication) {
         this.showtimes = showtimes;
         this.problems = problems;
+        this.publication = publication;
+    }
+
+    @PostMapping("/api/v1/admin/showtimes/{showtimeId}/publish")
+    ResponseEntity<AdminShowtimeQuery.Item> publish(@PathVariable("showtimeId") long id, HttpServletRequest request)
+            throws IOException {
+        CinemaInput.requirePositiveId(id);
+        if (request.getInputStream().read() != -1) {
+            throw new CinemaRequestException(400, "SYS_INVALID_REQUEST");
+        }
+        return ResponseEntity.ok().header("X-Correlation-ID", problems.correlationId(request)).body(publication.publish(id));
     }
 
     @GetMapping("/api/v1/admin/showtimes")

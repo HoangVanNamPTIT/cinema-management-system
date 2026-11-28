@@ -6100,8 +6100,8 @@ paths:
       x-api-id: API-CS-ADM-16
       operationId: publishShowtime
       summary: publishShowtime
-      description: 'CS-07 revalidate; APID-452 no version increase conditional. Revalidate visibility, layout, release date,
-        future start and overlap; DRAFT and idle guard. Repeated PUBLISHED with idle guard is no-op. Preserve approved baseline
+      description: 'CS-07 revalidate; FIX-DEC15/APID-452: initial publication preserves scheduleVersion. Revalidate visibility, layout, release date,
+        future start and overlap; DRAFT and idle guard. Repeated PUBLISHED with idle guard preserves version and timestamps. Preserve approved baseline
         and outstanding blockers; see 6.5.md.
 
 
@@ -6850,7 +6850,7 @@ paths:
       x-api-id: API-CS-INT-01
       operationId: getBookingContext
       summary: getBookingContext
-      description: 'Advisory consistent snapshot; existing ineligible 200 false; no version promotion. Advisory only, not
+      description: 'Advisory consistent snapshot; existing ineligible 200 false; return the current authoritative scheduleVersion under FIX-DEC15. Advisory only, not
         admission; no inventory guarantee. Preserve approved baseline and outstanding blockers; see 6.5.md.
 
 

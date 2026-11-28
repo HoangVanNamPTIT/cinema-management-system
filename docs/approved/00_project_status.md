@@ -506,3 +506,5 @@ The owner approved FIX-DEC01–11 and authorized their integration into the exis
 ## FIX-DEC12?14 ? Approved (2026-11-28)
 
 The owner approved pagination default 20/max 100, room limits 26 rows/30 columns/500 seats, and VND caps of 10,000,000 per ticket and 60,000,000 per order with checked signed int64 arithmetic. See [07B FIX-05](07B_implementation_design_amendment.md#fix-05--mvp-input-limits-approved-2026-11-28). The owner resumed the existing autonomous INC01?INC06 MVP authorization. No merge, extra scope or acceptance is implied.
+
+**FIX-DEC15 (Owner approved).** APID-452 / CS07: initial DRAFT-to-PUBLISHED preserves scheduleVersion; repeated PUBLISHED with idle guard is a no-op preserving version and timestamps. Actual schedule edits retain approved versioning. C01 exposes the current authoritative version.

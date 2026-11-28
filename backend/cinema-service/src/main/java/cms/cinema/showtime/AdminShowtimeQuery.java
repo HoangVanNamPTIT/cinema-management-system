@@ -55,7 +55,7 @@ class AdminShowtimeQuery {
         return new Page(rows, page, size, count, Math.toIntExact(Math.ceilDiv(count, size)));
     }
 
-    private static Item row(ResultSet row, int index) throws SQLException {
+    static Item row(ResultSet row, int index) throws SQLException {
         String guard = row.getString("guard_state");
         String operation = row.getString("operation_type");
         String coordination = switch (guard) {
