@@ -3486,7 +3486,7 @@ paths:
       x-api-id: API-CS-ADM-10
       operationId: createRoom
       summary: createRoom
-      description: 'CS-04 atomic room and seats; capacity limits pending; no Location required. Preserve approved baseline
+      description: 'CS-04 atomic room and seats within FIX-DEC13 limits; no Location required. Preserve approved baseline
         and outstanding blockers; see 6.5.md.
 
 
@@ -8118,6 +8118,7 @@ components:
       - updatedAt
     CreateRoomRequest:
       type: object
+      description: rowCount multiplied by columnCount must not exceed 500 seats.
       properties:
         name:
           type: string
@@ -8128,12 +8129,12 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
       required:
       - name
       - rowCount
@@ -8141,6 +8142,7 @@ components:
       additionalProperties: false
     UpdateRoomRequest:
       type: object
+      description: rowCount multiplied by columnCount must not exceed 500 seats.
       properties:
         name:
           type: string
@@ -8151,12 +8153,12 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
       required:
       - name
       - rowCount
@@ -8179,17 +8181,17 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
         totalSeats:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 500
         createdAt:
           type: string
           format: date-time
@@ -8256,17 +8258,17 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
         totalSeats:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 500
         seats:
           type: array
           items:
@@ -8299,7 +8301,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
       required:
       - movieId
       - roomId
@@ -8327,7 +8329,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
       required:
       - movieId
       - roomId
@@ -8360,7 +8362,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
         movieTitle:
           type: string
           maxLength: 255
@@ -8411,7 +8413,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
         movieTitle:
           type: string
           maxLength: 255
@@ -8561,7 +8563,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
         movieTitle:
           type: string
           maxLength: 255
@@ -8580,12 +8582,12 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
         bookingEligible:
           type: boolean
         physicalSeats:

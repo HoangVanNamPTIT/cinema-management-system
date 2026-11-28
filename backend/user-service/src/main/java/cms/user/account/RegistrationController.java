@@ -4,7 +4,6 @@ import cms.user.security.UserHttpProblems;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.sql.SQLException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -58,21 +57,11 @@ class RegistrationController {
             return ResponseEntity.status(HttpStatus.CREATED)
                     .header("X-Correlation-ID", problems.correlationId(request)).body(account);
         } catch (DataIntegrityViolationException failure) {
-            if (!duplicateEmail(failure)) {
+            if (!UserAccountRepository.duplicateEmail(failure)) {
                 throw failure;
             }
             problems.write(request, response, 409, "US_EMAIL_ALREADY_EXISTS");
             return null;
         }
-    }
-
-    private static boolean duplicateEmail(Throwable failure) {
-        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sql && sql.getErrorCode() == 1062
-                    && sql.getMessage() != null && sql.getMessage().contains("uq_users_email")) {
-                return true;
-            }
-        }
-        return false;
     }
 }

@@ -3189,9 +3189,21 @@ components:
         showtimeId: *id002
         scheduleVersion: *id002
         roomId: *id002
-        ticketPrice: *id002
-        rowCount: *id004
-        columnCount: *id004
+        ticketPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 10000000
+        rowCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 26
+        columnCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 30
         bookingEligible: &id011
           type: boolean
         seats:
@@ -3223,7 +3235,11 @@ components:
           type: integer
           minimum: 1
           maximum: 6
-        totalAmount: *id002
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         createdAt: *id007
         expiresAt: *id007
         showtimeEnd: *id007
@@ -3233,7 +3249,11 @@ components:
             $ref: '#/components/schemas/BookingSeatResponse'
           minItems: 1
           maxItems: 6
-        unitPrice: *id002
+        unitPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 10000000
       required:
       - id
       - showtimeId
@@ -3258,7 +3278,11 @@ components:
         roomName: *id006
         showtimeStart: *id007
         seatCount: *id008
-        totalAmount: *id002
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         createdAt: *id007
         expiresAt: *id007
       required:
@@ -3282,12 +3306,20 @@ components:
         roomName: *id006
         showtimeStart: *id007
         seatCount: *id008
-        totalAmount: *id002
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         createdAt: *id007
         expiresAt: *id007
         showtimeEnd: *id007
         seats: *id009
-        unitPrice: *id002
+        unitPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 10000000
         confirmedAt: &id012
           anyOf:
           - *id007
@@ -3390,7 +3422,11 @@ components:
         orderId: *id002
         status: *id010
         orderStatus: *id005
-        amount: *id002
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         paymentTransactionId:
           anyOf:
           - *id001
@@ -3440,7 +3476,11 @@ components:
           minItems: 1
           maxItems: 6
           uniqueItems: true
-        totalAmount: *id002
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         issuedAt: *id007
         valid: *id011
       required:
@@ -3463,7 +3503,11 @@ components:
         roomName: *id006
         showtimeStart: *id007
         seatCount: *id008
-        totalAmount: *id002
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         createdAt: *id007
         expiresAt: *id007
         userId: *id002
@@ -3489,12 +3533,20 @@ components:
         roomName: *id006
         showtimeStart: *id007
         seatCount: *id008
-        totalAmount: *id002
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         createdAt: *id007
         expiresAt: *id007
         showtimeEnd: *id007
         seats: *id009
-        unitPrice: *id002
+        unitPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 10000000
         confirmedAt: *id012
         cancelledAt: *id013
         expiredAt: *id014
@@ -3532,7 +3584,11 @@ components:
         orderId: *id002
         userId: *id002
         showtimeId: *id002
-        totalAmount: *id002
+        totalAmount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         confirmedAt: *id007
       required:
       - orderId
@@ -3580,7 +3636,11 @@ components:
           maxLength: 100
         startTime: *id007
         endTime: *id007
-        ticketPrice: *id002
+        ticketPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 10000000
       required:
       - movieId
       - movieTitle
@@ -3614,8 +3674,16 @@ components:
     RoomLayout:
       type: object
       properties:
-        rowCount: *id004
-        columnCount: *id004
+        rowCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 26
+        columnCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 30
         physicalSeats:
           type: array
           items:

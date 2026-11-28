@@ -502,3 +502,7 @@ IP-DEC01–110 and FPR01–06 Approved. 7.3.1–7.3.6 Planning Completed with Co
 ## 07B implementation design amendment — Approved (2026-11-28)
 
 The owner approved FIX-DEC01–11 and authorized their integration into the existing INC01 r2 execution. See [07B implementation design amendment](07B_implementation_design_amendment.md). The amendment supplies scoped Java entry points and packages, database mapping and collation rules, migration conventions, separate database accounts and privileges, and dependency-blocked review ordering. Retain historical source limitations, unresolved field/contract rules, and all unaffected governance and technical clauses. The prior source baseline remains 8d58b51279627310a59c72c05a802cbed315e723, with 07B applied as an overlay. Resume from d41784e under per-slice SIC01–10. Review may occur at a partial dependency-blocked checkpoint. INC02 and merge require separate owner authorization. Approval of the amendment does not itself supply runtime verification or accept d41784e.
+
+## FIX-DEC12?14 ? Approved (2026-11-28)
+
+The owner approved pagination default 20/max 100, room limits 26 rows/30 columns/500 seats, and VND caps of 10,000,000 per ticket and 60,000,000 per order with checked signed int64 arithmetic. See [07B FIX-05](07B_implementation_design_amendment.md#fix-05--mvp-input-limits-approved-2026-11-28). The owner resumed the existing autonomous INC01?INC06 MVP authorization. No merge, extra scope or acceptance is implied.

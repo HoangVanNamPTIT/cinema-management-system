@@ -47,12 +47,21 @@ public class UserAccount {
 
     static UserAccount customer(String email, String passwordHash, String fullName, String phoneNumber,
                                 Instant createdAt) {
+        return create(email, passwordHash, fullName, phoneNumber, createdAt, Role.CUSTOMER);
+    }
+
+    static UserAccount admin(String email, String passwordHash, String fullName, Instant createdAt) {
+        return create(email, passwordHash, fullName, null, createdAt, Role.ADMIN);
+    }
+
+    private static UserAccount create(String email, String passwordHash, String fullName, String phoneNumber,
+                                      Instant createdAt, Role role) {
         var account = new UserAccount();
         account.email = email;
         account.passwordHash = passwordHash;
         account.fullName = fullName;
         account.phoneNumber = phoneNumber;
-        account.role = Role.CUSTOMER;
+        account.role = role;
         account.createdAt = createdAt;
         account.updatedAt = createdAt;
         return account;

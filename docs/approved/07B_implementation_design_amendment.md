@@ -50,3 +50,11 @@ Status: Approved by owner, 2026-11-27. Decisions FIX-DEC01–11. Applies to INC0
 ## Activation and residual gates
 
 These decisions resolve the named design gaps only to the extent specified. Apply SIC01–09 per slice and existing conditional SIC10 boundaries; no blanket authorization, no blanket closure of 16 inherited blockers. Missing historical criteria, provenance, exact API limits, idempotency comparison if unresolved, legacy migration, security and release gates remain applicable. Do not rerun valid evidence; verify changed behavior and affected dependencies. Maintain ACTIVE_HANDOFF.md and EXECUTION_STATE.md; no redundant handoff files. Report source conflicts and stop affected work while continuing independent eligible work. No runtime PASS or owner acceptance of d41784e is asserted by this amendment.
+
+## FIX-05 ? MVP input limits (approved 2026-11-28)
+
+- **FIX-DEC12.** Pagination size defaults to 20 and has an inclusive maximum of 100. Preserve each approved endpoint's existing page minimum, sort and other semantics.
+- **FIX-DEC13.** Room layouts may have at most 26 rows and 30 columns, with at most 500 seats in total. Enforce the axis limits and the product independently. DB-AM-ROOM-01 history protections and legacy restrictions remain in force.
+- **FIX-DEC14.** Ticket price has an inclusive maximum of 10,000,000 VND. Order total, and its matching payment amount, have an inclusive maximum of 60,000,000 VND. Keep positive signed int64 values and checked arithmetic.
+
+These decisions supersede FIX-DEC05's open pagination, room-capacity and monetary-limit clauses only. Existing physical types, unrelated limits and unresolved historical details remain in force.
