@@ -25,6 +25,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.POST;
 
 @Configuration(proxyBeanMethods = false)
 public class BookingInternalSecurity {
@@ -35,7 +36,9 @@ public class BookingInternalSecurity {
     SecurityFilterChain bookingInternalChain(HttpSecurity http, DirectionalServiceCredentials credentials,
             BookingHttpProblems problems) throws Exception {
         var paths = PathPatternRequestMatcher.withDefaults();
-        return http.securityMatcher(paths.matcher(GET, "/internal/v1/coordination-operations/{operationId}"))
+        return http.securityMatchers(matchers -> matchers.requestMatchers(
+                paths.matcher(GET, "/internal/v1/coordination-operations/{operationId}"),
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/booking-operations")))
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

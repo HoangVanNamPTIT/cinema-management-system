@@ -51,12 +51,12 @@ class BookingCreateCutoff {
             if (stored.showtimeId() != command.showtimeId() || !"CREATE_BOOKING".equals(stored.type())
                     || stored.version() != command.version() || stored.fence() != command.fence()
                     || !stored.context().equals(json.readTree(context))) {
-                throw new Conflict("CREATE context differs from stored operation");
+                throw new Conflict("BK_COORDINATION_CONTEXT_MISMATCH");
             }
             if (stored.result() != null) {
                 return new Terminal(stored.state(), json.readTree(stored.result()));
             }
-            throw new Conflict("Existing operation requires reconciliation");
+            throw new Conflict("BK_COORDINATION_INVALID_STATE");
         }
 
         boolean controlAbsent = control == null;
@@ -70,10 +70,14 @@ class BookingCreateCutoff {
                     """, command.showtimeId(), command.version());
             control = lock(command.showtimeId());
         }
-        if (!"OPEN".equals(control.state()) || control.version() != command.version()
-                || command.fence() <= control.watermark()
-                || (control.start() != null && !control.start().equals(command.start()))) {
-            throw new Conflict("CREATE fence or schedule is ineligible");
+        if (command.fence() < control.watermark()) {
+            throw new Conflict("BK_STALE_FENCING_TOKEN");
+        }
+        if (!"OPEN".equals(control.state()) || command.fence() == control.watermark()) {
+            throw new Conflict("BK_COORDINATION_BLOCK_CONFLICT");
+        }
+        if (control.version() != command.version() || (control.start() != null && !control.start().equals(command.start()))) {
+            throw new Conflict("BK_COORDINATION_CONTEXT_MISMATCH");
         }
 
         List<Seat> seats = allocate && control.initialized() ? named.query("""
@@ -89,13 +93,13 @@ class BookingCreateCutoff {
         Long orderId = null;
         if (beforeCutoff(decisionTime, command.start())) {
             if (controlAbsent) {
-                throw new Conflict("Database clock moved before cutoff during control creation");
+                throw new Conflict("BK_COORDINATION_INVALID_STATE");
             }
             if (!allocate) {
                 return null;
             }
             if (!control.initialized()) {
-                throw new Conflict("CREATE requires initialized inventory");
+                throw new Conflict("BK_COORDINATION_INVALID_STATE");
             }
             if (seats.size() != command.seats().size()) {
                 error = "BK_SEAT_NOT_IN_SHOWTIME";
@@ -142,7 +146,7 @@ class BookingCreateCutoff {
                     UPDATE showtime_seats SET status='HELD',current_order_id=?,updated_at=?
                     WHERE id=? AND status='AVAILABLE'
                     """, orderId,now,seat.id()) != 1) {
-                throw new Conflict("Locked seat changed unexpectedly");
+                throw new IllegalStateException("Locked seat changed unexpectedly");
             }
         }
         return orderId;
