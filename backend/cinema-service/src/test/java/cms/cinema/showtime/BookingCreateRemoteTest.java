@@ -16,6 +16,27 @@ import tools.jackson.databind.json.JsonMapper;
 
 class BookingCreateRemoteTest {
     @Test
+    void absentAndExhaustedBudgetNeverBecomeTerminalOrOpenTheCircuit() {
+        var transport = mock(BookingCoordinationTransport.class);
+        var remote = new BookingCreateRemote(transport, JsonMapper.builder().build());
+        var identity = new BookingCreateRemote.Identity(UUID.randomUUID(), 1, 7, 2);
+        var origin = URI.create("http://127.0.0.1");
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(
+                new BookingCoordinationTransport.Reply(0, "", BookingCoordinationTransport.Failure.BUDGET_EXHAUSTED));
+        for (int i = 0; i < 5; i++) {
+            assertNull(remote.query(origin, identity, System.nanoTime()).state());
+        }
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(new BookingCoordinationTransport.Reply(
+                404, "{\"status\":404,\"code\":\"BK_COORDINATION_OPERATION_NOT_FOUND\"}", null));
+        for (int i = 0; i < 6; i++) {
+            var result = remote.query(origin, identity, BookingCoordinationTransport.workflowDeadline());
+            assertNull(result.state());
+            assertNull(result.result());
+        }
+        verify(transport, times(11)).query(any(), any(), any(), anyLong());
+    }
+
+    @Test
     void ignoresAuthenticationButOpensOnWrongFence() {
         var transport = mock(BookingCoordinationTransport.class);
         var remote = new BookingCreateRemote(transport, JsonMapper.builder().build());
