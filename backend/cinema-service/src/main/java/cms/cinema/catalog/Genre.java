@@ -14,6 +14,17 @@ public class Genre {
     protected Genre() {
     }
 
+    Genre(String name, Instant now) {
+        this.name = name;
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    long id() { return id; }
+    String name() { return name; }
+    Instant createdAt() { return createdAt; }
+    Instant updatedAt() { return updatedAt; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

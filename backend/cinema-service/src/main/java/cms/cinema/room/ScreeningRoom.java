@@ -14,6 +14,22 @@ public class ScreeningRoom {
     protected ScreeningRoom() {
     }
 
+    ScreeningRoom(String name, int rowCount, int columnCount, Instant now) {
+        this.name = name;
+        this.rowCount = rowCount;
+        this.columnCount = columnCount;
+        this.hasShowtimeHistory = false;
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    long id() { return id; }
+    String name() { return name; }
+    int rowCount() { return rowCount; }
+    int columnCount() { return columnCount; }
+    Instant createdAt() { return createdAt; }
+    Instant updatedAt() { return updatedAt; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

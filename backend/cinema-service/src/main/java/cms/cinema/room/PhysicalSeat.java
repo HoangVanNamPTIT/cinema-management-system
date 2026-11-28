@@ -13,6 +13,22 @@ public class PhysicalSeat {
     protected PhysicalSeat() {
     }
 
+    PhysicalSeat(long roomId, int rowNumber, int columnNumber) {
+        this.roomId = roomId;
+        this.rowNumber = rowNumber;
+        this.columnNumber = columnNumber;
+        this.seatCode = code(rowNumber, columnNumber);
+    }
+
+    static String code(int rowNumber, int columnNumber) {
+        return Character.toString('A' + rowNumber - 1) + columnNumber;
+    }
+
+    long id() { return id; }
+    int rowNumber() { return rowNumber; }
+    int columnNumber() { return columnNumber; }
+    String seatCode() { return seatCode; }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
