@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -82,6 +84,92 @@ class BookingCreateCutoffMySqlTest {
                 1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
         assertEquals("BK_SEAT_UNAVAILABLE", tx.execute(scope -> service.allocate(overlap)).result().path("errorCode").asString());
         assertEquals("AVAILABLE", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=?", String.class, seat + 1));
+    }
+
+    @Test
+    void lockWaitCrossesCutoffBeforeDurableDecision() throws Exception {
+        String url = System.getenv("CMS_BOOKING_PROBE_DB_URL");
+        var migration = new DriverManagerDataSource(url, "cms_booking_migration",
+                System.getenv("CMS_BOOKING_FLYWAY_PASSWORD"));
+        Flyway.configure().dataSource(migration).load().migrate();
+        var observer = new JdbcTemplate(migration);
+        var source = new DriverManagerDataSource(url, "cms_booking_app", System.getenv("CMS_BOOKING_DB_PASSWORD"));
+        var jdbc = new JdbcTemplate(source);
+        var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        var service = new BookingCreateCutoff(jdbc, JsonMapper.builder().build());
+        var cutoff = clock(jdbc).plusSeconds(6);
+        var start = cutoff.plusSeconds(300);
+        tx.executeWithoutResult(scope -> new InventoryInitialization(jdbc).initialize(
+                new InventoryInitialization.Snapshot(91, 7, 1, start, start.plusMinutes(90), 1, 1,
+                        List.of(new InventoryInitialization.Seat(91, 1, 1, "A1")))));
+        long seat = jdbc.queryForObject("SELECT id FROM showtime_seats WHERE showtime_id=91", Long.class);
+        var create = new BookingCreateCutoff.Admission(UUID.randomUUID(), 91, 7, 4, 1, List.of(seat),
+                1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
+        try (var lock = source.getConnection(); var pool = Executors.newSingleThreadExecutor()) {
+            lock.setAutoCommit(false);
+            try (var statement = lock.createStatement()) {
+                statement.executeQuery("SELECT showtime_id FROM showtime_booking_controls WHERE showtime_id=91 FOR UPDATE").close();
+                var blocked = pool.submit(() -> tx.execute(scope -> {
+                    var result = service.allocate(create);
+                    assertEquals("REJECTED", result.state());
+                    return result;
+                }));
+                try {
+                    boolean waiting = false;
+                    while (clock(jdbc).isBefore(cutoff)) {
+                        waiting = observer.queryForObject("""
+                                SELECT COUNT(*) FROM performance_schema.data_lock_waits w
+                                JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID=w.REQUESTING_ENGINE_LOCK_ID
+                                WHERE l.OBJECT_SCHEMA='booking_db' AND l.OBJECT_NAME='showtime_booking_controls'
+                                """, Integer.class) > 0;
+                        if (waiting) {
+                            break;
+                        }
+                        Thread.sleep(40);
+                    }
+                    assertTrue(waiting && clock(jdbc).isBefore(cutoff), "Observe InnoDB row wait before cutoff");
+                    while (!clock(jdbc).isAfter(cutoff)) {
+                        Thread.sleep(40);
+                    }
+                    assertFalse(blocked.isDone(), "Allocation remains blocked past cutoff");
+                } finally {
+                    lock.rollback();
+                }
+                assertEquals("BK_SHOWTIME_NOT_ELIGIBLE",
+                        blocked.get(10, TimeUnit.SECONDS).result().path("errorCode").asString());
+            }
+        }
+        assertEquals(4L, jdbc.queryForObject(
+                "SELECT highest_fencing_token FROM showtime_booking_controls WHERE showtime_id=91", Long.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM booking_coordination_operations WHERE showtime_id=91", Integer.class));
+        var rollback = new BookingCreateCutoff.Admission(UUID.randomUUID(), 91, 7, 5, 1, List.of(seat),
+                1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
+        tx.executeWithoutResult(scope -> {
+            assertEquals("REJECTED", service.allocate(rollback).state());
+            assertEquals(5L, jdbc.queryForObject(
+                    "SELECT highest_fencing_token FROM showtime_booking_controls WHERE showtime_id=91", Long.class));
+            scope.setRollbackOnly();
+        });
+        var result = tx.execute(scope -> service.allocate(create));
+        assertEquals("BK_SHOWTIME_NOT_ELIGIBLE", result.result().path("errorCode").asString());
+        assertEquals(result, tx.execute(scope -> service.allocate(create)));
+        assertEquals(4L, jdbc.queryForObject(
+                "SELECT highest_fencing_token FROM showtime_booking_controls WHERE showtime_id=91", Long.class));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM booking_coordination_operations
+                WHERE showtime_id=91 AND fencing_token=4 AND operation_state='REJECTED' AND completed_at>=?
+                """, Integer.class, cutoff));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM booking_orders WHERE showtime_id=91", Integer.class));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM showtime_seats
+                WHERE showtime_id=91 AND status='AVAILABLE' AND current_order_id IS NULL
+                """, Integer.class));
+    }
+
+    private static LocalDateTime clock(JdbcTemplate jdbc) {
+        return jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", (row, index) -> row.getObject(1, LocalDateTime.class));
     }
 
     private static BookingCreateCutoff.Admission command(UUID id, long showtime, long fence,
