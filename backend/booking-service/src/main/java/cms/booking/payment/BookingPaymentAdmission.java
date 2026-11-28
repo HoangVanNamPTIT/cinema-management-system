@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -17,7 +18,7 @@ class BookingPaymentAdmission {
         this.jdbc = jdbc;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     Admission admit(long orderId, long ownerId, String key, String simulation) {
         if (key == null || !KEY.matcher(key).matches()
                 || !("SUCCESS".equals(simulation) || "FAILED".equals(simulation))) {

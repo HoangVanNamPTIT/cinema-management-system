@@ -61,6 +61,27 @@ class PaymentRemoteTest {
         assertEquals(PaymentRemote.Kind.RESERVED_CONFLICT, execute());
     }
 
+    @Test
+    void threeSuccessfulHalfOpenProbesCloseOnlyTheQueryBreaker() throws InterruptedException {
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(new PaymentTransport.Reply(503, "", null));
+        for (int i = 0; i < 5; i++) {
+            assertEquals(PaymentRemote.Kind.REMOTE_ERROR, query(null));
+        }
+        assertEquals(PaymentRemote.Kind.CIRCUIT_OPEN, query(null));
+        when(transport.execute(any(), any(), any(), anyLong())).thenReturn(problem(409, "PS_ORDER_PAYMENT_RESERVED"));
+        assertEquals(PaymentRemote.Kind.RESERVED_CONFLICT, execute());
+
+        Thread.sleep(10_100);
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(problem(404, "PS_TRANSACTION_NOT_FOUND"));
+        for (int i = 0; i < 3; i++) {
+            assertEquals(PaymentRemote.Kind.NOT_FOUND, query(null));
+        }
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(new PaymentTransport.Reply(503, "", null));
+        assertEquals(PaymentRemote.Kind.REMOTE_ERROR, query(null));
+        assertEquals(PaymentRemote.Kind.REMOTE_ERROR, query(null));
+        verify(transport, times(10)).query(any(), any(), any(), anyLong());
+    }
+
     private PaymentRemote.Kind execute() {
         return remote.execute(origin, context, correlation, PaymentTransport.workflowDeadline()).kind();
     }
