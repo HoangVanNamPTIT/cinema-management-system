@@ -56,7 +56,7 @@ class CreateBookingCompletion {
         return true;
     }
 
-    private static boolean validResult(String state, JsonNode result) {
+    static boolean validResult(String state, JsonNode result) {
         if (result == null || !result.isObject() || result.size() != 2) {
             return false;
         }

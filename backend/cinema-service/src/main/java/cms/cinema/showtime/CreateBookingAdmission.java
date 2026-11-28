@@ -50,7 +50,7 @@ class CreateBookingAdmission {
                        operation_context,terminal_result
                 FROM coordination_operations WHERE id=?
                 """, (row, index) -> new Admission(operation, row.getLong(1), row.getString(2), row.getString(3),
-                row.getLong(4), row.getLong(5), row.getString(6), row.getString(7), row.getString(8)), operation.toString());
+                row.getLong(4), row.getLong(5), row.getString(6), row.getString(7), row.getString(8), false), operation.toString());
         if (!existing.isEmpty()) {
             var prior = existing.getFirst();
             var business = json.readTree(prior.context()).path("businessContext");
@@ -94,16 +94,16 @@ class CreateBookingAdmission {
         jdbc.update("""
                 INSERT INTO coordination_operations
                    (id,showtime_id,operation_type,owner_service,schedule_version,fencing_token,operation_state,
-                    operation_context,created_at,updated_at)
-                VALUES (?,?,'CREATE_BOOKING','BOOKING',?,?,'IN_PROGRESS',?,?,?)
-                """, operation.toString(), showtime, version, fence, context, now, now);
+                    operation_context,next_recovery_at,created_at,updated_at)
+                VALUES (?,?,'CREATE_BOOKING','BOOKING',?,?,'IN_PROGRESS',?,?,?,?)
+                """, operation.toString(), showtime, version, fence, context, now.plusSeconds(5), now, now);
         if (jdbc.update("""
                 UPDATE showtimes SET guard_state='BOOKING_IN_PROGRESS',fencing_token=?,active_operation_id=?
                 WHERE id=? AND guard_state='IDLE'
                 """, fence, operation.toString(), showtime) != 1) {
             throw inconsistent();
         }
-        return new Admission(operation, showtime, "CREATE_BOOKING", "BOOKING", version, fence, "IN_PROGRESS", context, null);
+        return new Admission(operation, showtime, "CREATE_BOOKING", "BOOKING", version, fence, "IN_PROGRESS", context, null, true);
     }
 
     private static CinemaRequestException inconsistent() {
@@ -117,7 +117,7 @@ class CreateBookingAdmission {
     }
 
     record Admission(UUID id, long showtime, String type, String owner, long version, long fence, String state,
-                     String context, String terminalResult) {}
+                     String context, String terminalResult, boolean created) {}
     private record Film(String title, boolean visible) {}
     private record Schedule(long movie, long room, LocalDateTime start, LocalDateTime end, long price, String status,
                             long version, String guard, long fence, String active) {}

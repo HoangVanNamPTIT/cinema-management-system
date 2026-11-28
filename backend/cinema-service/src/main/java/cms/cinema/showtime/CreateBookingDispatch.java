@@ -1,0 +1,29 @@
+package cms.cinema.showtime;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+
+@Service
+class CreateBookingDispatch {
+    private final CreateBookingAdmission admission;
+    private final BookingCreateRemote remote;
+    private final CreateBookingCompletion completion;
+
+    CreateBookingDispatch(CreateBookingAdmission admission, BookingCreateRemote remote, CreateBookingCompletion completion) {
+        this.admission = admission;
+        this.remote = remote;
+        this.completion = completion;
+    }
+
+    void submit(URI origin, UUID operation, long showtime, long version, long user, List<Long> seats,
+            UUID correlation, long deadline) {
+        var committed = admission.admit(operation, showtime, version, user, seats);
+        if (!committed.created()) {
+            return;
+        }
+        var observed = remote.dispatch(origin, committed, correlation, deadline);
+        completion.complete(operation, showtime, version, committed.fence(), observed.state(), observed.result());
+    }
+}

@@ -7,22 +7,19 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
-import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 class CreateBookingRecovery {
     private final JdbcTemplate jdbc;
-    private final JsonMapper json;
-    private final BookingCoordinationTransport transport;
+    private final BookingCreateRemote remote;
     private final CreateBookingCompletion completion;
     private final String origin;
 
-    CreateBookingRecovery(JdbcTemplate jdbc, JsonMapper json, BookingCoordinationTransport transport,
+    CreateBookingRecovery(JdbcTemplate jdbc, BookingCreateRemote remote,
             CreateBookingCompletion completion, @Value("${CMS_CINEMA_BOOKING_URL:}") String origin) {
         this.jdbc = jdbc;
-        this.json = json;
-        this.transport = transport;
+        this.remote = remote;
         this.completion = completion;
         this.origin = origin;
     }
@@ -54,29 +51,10 @@ class CreateBookingRecovery {
     }
 
     private boolean observe(Pending item, long deadline) {
-        var reply = transport.query(URI.create(origin), item.id(), UUID.randomUUID(), deadline);
-        if (reply.status() != 200 || reply.failure() != null) {
-            return false;
-        }
-        try {
-            var body = json.readTree(reply.body());
-            if (!item.id().toString().equals(body.path("operationId").asString())
-                    || !matches(body.path("showtimeId"), item.showtime())
-                    || !matches(body.path("scheduleVersion"), item.version())
-                    || !matches(body.path("fencingToken"), item.fence())
-                    || !"CREATE_BOOKING".equals(body.path("operationType").asString())
-                    || !body.path("blockedAt").isNull()) {
-                return false;
-            }
-            return completion.complete(item.id(), item.showtime(), item.version(), item.fence(),
-                    body.path("operationState").asString(), body.path("result"));
-        } catch (tools.jackson.core.JacksonException malformed) {
-            return false;
-        }
-    }
-
-    private static boolean matches(tools.jackson.databind.JsonNode node, long expected) {
-        return node.isIntegralNumber() && node.canConvertToLong() && node.asLong() == expected;
+        var identity = new BookingCreateRemote.Identity(item.id(), item.showtime(), item.version(), item.fence());
+        var outcome = remote.query(URI.create(origin), identity, deadline);
+        return completion.complete(item.id(), item.showtime(), item.version(), item.fence(),
+                outcome.state(), outcome.result());
     }
 
     private void defer(Pending item) {
