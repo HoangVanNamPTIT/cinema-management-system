@@ -35,7 +35,9 @@ public class CinemaInternalSecurity {
     SecurityFilterChain cinemaInternalChain(HttpSecurity http, DirectionalServiceCredentials credentials,
             CinemaHttpProblems problems) throws Exception {
         var paths = PathPatternRequestMatcher.withDefaults();
-        return http.securityMatcher(paths.matcher(GET, "/internal/v1/showtimes/{showtimeId}/booking-context"))
+        return http.securityMatchers(matchers -> matchers.requestMatchers(
+                        paths.matcher(GET, "/internal/v1/showtimes/{showtimeId}/booking-context"),
+                        paths.matcher(GET, "/internal/v1/coordination-operations/{operationId}")))
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
