@@ -14,11 +14,25 @@ import org.springframework.scheduling.annotation.Scheduled;
 class BookingPaymentWorker {
     private static final Logger LOG = LoggerFactory.getLogger(BookingPaymentWorker.class);
     private final BookingPaymentRecovery recovery;
+    private final BookingHoldRelease holds;
     private final URI origin;
 
-    BookingPaymentWorker(BookingPaymentRecovery recovery, @Value("${CMS_BOOKING_PAYMENT_URL}") URI origin) {
+    BookingPaymentWorker(BookingPaymentRecovery recovery, BookingHoldRelease holds,
+            @Value("${CMS_BOOKING_PAYMENT_URL}") URI origin) {
         this.origin = origin;
         this.recovery = recovery;
+        this.holds = holds;
+    }
+
+    @Scheduled(fixedDelay = 5000)
+    void expireDue() {
+        for (long id : holds.due()) {
+            try {
+                holds.expire(id);
+            } catch (RuntimeException failure) {
+                LOG.warn("Booking expiry did not finish ({})", failure.getClass().getSimpleName());
+            }
+        }
     }
 
     @Scheduled(fixedDelay = 5000)

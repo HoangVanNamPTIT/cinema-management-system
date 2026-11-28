@@ -3,6 +3,9 @@ package cms.payment.transaction;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -30,6 +33,34 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 class PaymentTransactionsMySqlTest {
     @Autowired PaymentAdmission admission;
     @Autowired PaymentOutcome outcome;
+    @Autowired JdbcTemplate jdbc;
+
+    @Test
+    void workerFailureBacksOffAndTerminalRaceDoesNotRewriteOutcome() {
+        var context = request(3, PaymentTransaction.Outcome.SUCCESS);
+        var pending = admission.admit(context);
+        var id = UUID.fromString(pending.transactionId());
+        jdbc.update("""
+                UPDATE payment_transactions SET processing_count=2147483647,next_processing_at=UTC_TIMESTAMP(6)
+                WHERE id=?
+                """, id.toString());
+        var fault = mock(PaymentOutcome.class);
+        doThrow(new IllegalStateException("fixture interruption")).when(fault).completeDue(id);
+        doAnswer(call -> {
+            outcome.deferDue(id);
+            return null;
+        }).when(fault).deferDue(id);
+        new PaymentPendingWorker(jdbc, fault).processDue();
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM payment_transactions WHERE id=? AND status='PENDING'
+                  AND processing_count=2147483647 AND completed_at IS NULL
+                  AND next_processing_at=TIMESTAMPADD(SECOND,30,last_processing_at)
+                """, Integer.class, id.toString()));
+        outcome.complete(id);
+        var terminal = admission.find(context.paymentAttemptId());
+        outcome.deferDue(id);
+        assertEquals(terminal, admission.find(context.paymentAttemptId()));
+    }
 
     @Test
     void durableAdmissionConcurrentCompletionAndTerminalReplay() throws Exception {

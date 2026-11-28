@@ -35,7 +35,8 @@ class BookingSecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(access -> access
-                        .requestMatchers(HttpMethod.POST, "/api/v1/booking-orders/{orderId}/payments").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/booking-orders/{orderId}/payments",
+                                "/api/v1/booking-orders/{orderId}/cancel").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/booking-orders", "/api/v1/booking-orders/{orderId}",
                                 "/api/v1/booking-orders/{orderId}/ticket").authenticated()
                         .anyRequest().denyAll())

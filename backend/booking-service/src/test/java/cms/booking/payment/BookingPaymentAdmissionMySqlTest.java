@@ -221,6 +221,87 @@ class BookingPaymentAdmissionMySqlTest {
                 """, id, id, id);
     }
 
+    @Test
+    void cancellationAndExpirySerializeWithPaymentAndRollBackAtomically() throws Exception {
+        String url = System.getenv("CMS_BOOKING_PROBE_DB_URL");
+        Flyway.configure().dataSource(url, "cms_booking_migration",
+                System.getenv("CMS_BOOKING_FLYWAY_PASSWORD")).load().migrate();
+        var source = new DriverManagerDataSource(url, "cms_booking_app", System.getenv("CMS_BOOKING_DB_PASSWORD"));
+        var jdbc = new JdbcTemplate(source);
+        var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+        tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+        var holds = new BookingHoldRelease(jdbc);
+        seed(jdbc, 6);
+        seed(jdbc, 7);
+        var admission = new BookingPaymentAdmission(jdbc);
+        tx.executeWithoutResult(scope -> admission.admit(7, 1, UUID.randomUUID().toString(), "SUCCESS"));
+        assertRejected("BK_ORDER_INVALID_STATE", () -> tx.executeWithoutResult(scope -> holds.cancel(7, 1)));
+        tx.executeWithoutResult(scope -> {
+            holds.cancel(6, 1);
+            assertEquals("AVAILABLE", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=6", String.class));
+            scope.setRollbackOnly();
+        });
+        assertEquals("HELD", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=6", String.class));
+        assertEquals("PENDING_PAYMENT", jdbc.queryForObject("SELECT status FROM booking_orders WHERE id=6", String.class));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var gate = new CountDownLatch(1);
+            java.util.concurrent.Callable<Void> cancel = () -> {
+                gate.await(5, TimeUnit.SECONDS);
+                tx.executeWithoutResult(scope -> holds.cancel(6, 1));
+                return null;
+            };
+            var first = pool.submit(cancel);
+            var second = pool.submit(cancel);
+            gate.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        }
+        assertEquals("USER_CANCELLED", jdbc.queryForObject(
+                "SELECT cancellation_reason FROM booking_orders WHERE id=6", String.class));
+        assertEquals("AVAILABLE", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=6", String.class));
+        seed(jdbc, 8);
+        jdbc.update("""
+                UPDATE booking_orders SET created_at=UTC_TIMESTAMP(6)-INTERVAL 5 MINUTE,
+                       expires_at=UTC_TIMESTAMP(6) WHERE id IN (7,8)
+                """);
+        assertTrue(holds.due().contains(8L));
+        assertRejected("BK_ORDER_INVALID_STATE", () -> tx.executeWithoutResult(scope -> holds.cancel(8, 1)));
+        tx.executeWithoutResult(scope -> {
+            holds.expire(7);
+            holds.expire(8);
+            holds.expire(8);
+        });
+        assertEquals("PAYMENT_PROCESSING", jdbc.queryForObject("SELECT status FROM booking_orders WHERE id=7", String.class));
+        assertEquals("HELD", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=7", String.class));
+        assertEquals("EXPIRED", jdbc.queryForObject("SELECT status FROM booking_orders WHERE id=8", String.class));
+        assertEquals("AVAILABLE", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=8", String.class));
+
+        seed(jdbc, 9);
+        var admitted = new CountDownLatch(1);
+        var cancelStarted = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var pay = pool.submit(() -> tx.executeWithoutResult(scope -> {
+                admission.admit(9, 1, UUID.randomUUID().toString(), "SUCCESS");
+                admitted.countDown();
+                try {
+                    assertTrue(cancelStarted.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+            }));
+            var cancel = pool.submit(() -> {
+                assertTrue(admitted.await(5, TimeUnit.SECONDS));
+                cancelStarted.countDown();
+                assertRejected("BK_ORDER_INVALID_STATE", () -> tx.executeWithoutResult(scope -> holds.cancel(9, 1)));
+                return null;
+            });
+            pay.get(10, TimeUnit.SECONDS);
+            cancel.get(10, TimeUnit.SECONDS);
+        }
+        assertEquals("HELD", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=9", String.class));
+    }
+
     private static void assertRejected(String code, Runnable call) {
         assertEquals(code, assertThrows(BookingPaymentAdmission.Rejected.class, call::run).getMessage());
     }

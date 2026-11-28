@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,6 +20,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -27,10 +29,26 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 class PersonalBookingReads {
     private final JdbcTemplate jdbc;
     private final BookingHttpProblems problems;
+    private final BookingHoldRelease holds;
 
-    PersonalBookingReads(JdbcTemplate jdbc, BookingHttpProblems problems) {
+    PersonalBookingReads(JdbcTemplate jdbc, BookingHttpProblems problems, BookingHoldRelease holds) {
         this.jdbc = jdbc;
         this.problems = problems;
+        this.holds = holds;
+    }
+
+    @PostMapping("/api/v1/booking-orders/{orderId}/cancel")
+    ResponseEntity<CancelledOrder> cancel(@PathVariable("orderId") long id, @AuthenticationPrincipal Jwt jwt,
+            HttpServletRequest request) throws IOException {
+        requireId(id);
+        if (request.getInputStream().read() != -1) {
+            throw rejected(400, "SYS_INVALID_REQUEST");
+        }
+        holds.cancel(id, owner(jwt));
+        var value = detail(id, jwt, request).getBody();
+        return response(new CancelledOrder(value.id(), value.showtimeId(), value.status(), value.movieTitle(),
+                value.roomName(), value.showtimeStart(), value.seatCount(), value.totalAmount(), value.createdAt(),
+                value.expiresAt(), value.showtimeEnd(), value.seats(), value.unitPrice()), request);
     }
 
     @GetMapping("/api/v1/booking-orders")
@@ -205,9 +223,13 @@ class PersonalBookingReads {
         problems.write(request, response, 400, "SYS_INVALID_REQUEST");
     }
 
-    @ExceptionHandler(DataAccessException.class)
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
     void failed(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        problems.write(request, response, 500, "SYS_INTERNAL_ERROR");
+        if ("POST".equals(request.getMethod())) {
+            problems.write(request, response, 503, "SYS_OPERATION_OUTCOME_UNKNOWN");
+        } else {
+            problems.write(request, response, 500, "SYS_INTERNAL_ERROR");
+        }
     }
 
     record Summary(long id, long showtimeId, String status, String movieTitle, String roomName, Instant showtimeStart,
@@ -221,4 +243,7 @@ class PersonalBookingReads {
                   String cancellationReason, Attempt latestPaymentAttempt) {}
     record Ticket(String ticketCode, long orderId, String movieTitle, String roomName, Instant showtimeStart,
                   List<String> seatCodes, long totalAmount, Instant issuedAt, boolean valid) {}
+    record CancelledOrder(long id, long showtimeId, String status, String movieTitle, String roomName,
+                          Instant showtimeStart, int seatCount, long totalAmount, Instant createdAt, Instant expiresAt,
+                          Instant showtimeEnd, List<Seat> seats, long unitPrice) {}
 }
