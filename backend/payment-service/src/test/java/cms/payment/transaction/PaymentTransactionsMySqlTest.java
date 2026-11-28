@@ -36,7 +36,7 @@ class PaymentTransactionsMySqlTest {
         var request = request(1, PaymentTransaction.Outcome.SUCCESS);
         var admitted = race(() -> admission.admit(request));
         assertEquals(admitted.get(0), admitted.get(1));
-        var id = UUID.fromString(admitted.getFirst().paymentTransactionId());
+        var id = UUID.fromString(admitted.getFirst().transactionId());
         assertEquals(PaymentTransaction.Status.PENDING, admission.find(request.paymentAttemptId()).status());
 
         var conflict = assertThrows(PaymentAdmission.Rejected.class,
@@ -57,7 +57,7 @@ class PaymentTransactionsMySqlTest {
 
         var failure = request(2, PaymentTransaction.Outcome.FAILED);
         var pending = admission.admit(failure);
-        outcome.complete(UUID.fromString(pending.paymentTransactionId()));
+        outcome.complete(UUID.fromString(pending.transactionId()));
         assertEquals(PaymentTransaction.Status.FAILED, admission.admit(failure).status());
         assertEquals(PaymentTransaction.Status.PENDING,
                 admission.admit(request(2, PaymentTransaction.Outcome.SUCCESS)).status());

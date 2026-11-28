@@ -94,7 +94,7 @@ class PaymentAdmission {
     record Context(String paymentAttemptId, long orderId, long userId, long amount,
                    PaymentTransaction.Outcome outcome, Instant bookingAcceptedAt) {}
 
-    record Result(String paymentTransactionId, String paymentAttemptId, long orderId, long userId, long amount,
+    record Result(String transactionId, String paymentAttemptId, long orderId, long userId, long amount,
                   PaymentTransaction.Outcome simulationOutcome, Instant bookingAcceptedAt,
                   PaymentTransaction.Status status, Instant acceptedAt, Instant completedAt) {}
 
