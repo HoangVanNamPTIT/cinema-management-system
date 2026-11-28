@@ -2,6 +2,8 @@ package cms.cinema.showtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import cms.cinema.web.CinemaRequestException;
 import java.util.List;
@@ -79,5 +81,20 @@ class CreateBookingAdmissionMySqlTest {
         jdbc.update("UPDATE showtimes SET fencing_token=2 WHERE id=1");
         assertEquals("CS_SHOWTIME_INCONSISTENT", assertThrows(CinemaRequestException.class, () -> tx.execute(
                 scope -> reconnected.admit(operation, 1, 7, 11, List.of(21L, 22L)))).getMessage());
+        var mapper = JsonMapper.builder().build();
+        var completion = new CreateBookingCompletion(jdbc, mapper);
+        var result = mapper.readTree("{\"resultType\":\"BOOKING_CREATED\",\"orderId\":42}");
+        assertFalse(tx.<Boolean>execute(scope -> completion.complete(operation, 1, 7, 1, "COMPLETED", result)));
+        jdbc.update("UPDATE showtimes SET fencing_token=1 WHERE id=1");
+        assertFalse(tx.<Boolean>execute(scope -> completion.complete(operation, 1, 7, 1, "ABORTED",
+                mapper.readTree("{\"resultType\":\"ABORTED\",\"reasonCode\":\"CO_SAFE_ABORTED\"}"))));
+        tx.executeWithoutResult(scope -> {
+            assertTrue(completion.complete(operation, 1, 7, 1, "COMPLETED", result));
+            scope.setRollbackOnly();
+        });
+        assertEquals("BOOKING_IN_PROGRESS", jdbc.queryForObject("SELECT guard_state FROM showtimes WHERE id=1", String.class));
+        assertTrue(tx.<Boolean>execute(scope -> completion.complete(operation, 1, 7, 1, "COMPLETED", result)));
+        assertTrue(tx.<Boolean>execute(scope -> completion.complete(operation, 1, 7, 1, "COMPLETED", result)));
+        assertEquals("IDLE", jdbc.queryForObject("SELECT guard_state FROM showtimes WHERE id=1", String.class));
     }
 }
