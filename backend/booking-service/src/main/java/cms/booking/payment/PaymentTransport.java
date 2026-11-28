@@ -18,7 +18,7 @@ import org.apache.hc.core5.util.Timeout;
 import org.springframework.stereotype.Component;
 
 @Component
-class PaymentTransport {
+public class PaymentTransport {
     private static final String PATH = "/internal/v1/payment-transactions";
     private final CloseableHttpClient client;
     private final DirectionalServiceCredentials credentials;
@@ -41,7 +41,17 @@ class PaymentTransport {
         return exchange(origin.resolve(PATH + "/by-attempt/" + attempt), "GET", null, correlation, deadline, 1000);
     }
 
+    public Reply cinemaContext(URI origin, long showtimeId, UUID correlation, long deadline) {
+        return exchange(origin.resolve("/internal/v1/showtimes/" + showtimeId + "/booking-context"),
+                "GET", null, correlation, deadline, 1000, credentials.bookingToCinema(), 131_072);
+    }
+
     private Reply exchange(URI endpoint, String method, String json, UUID correlation, long deadline, int cap) {
+        return exchange(endpoint, method, json, correlation, deadline, cap, credentials.bookingToPayment(), 16_384);
+    }
+
+    private Reply exchange(URI endpoint, String method, String json, UUID correlation, long deadline, int cap,
+            String token, int maxBody) {
         if (!("https".equalsIgnoreCase(endpoint.getScheme()) || "http".equalsIgnoreCase(endpoint.getScheme()))
                 || endpoint.getHost() == null || endpoint.getUserInfo() != null) {
             throw new IllegalArgumentException("Invalid Payment service origin");
@@ -53,7 +63,7 @@ class PaymentTransport {
         }
         long callDeadline = now + TimeUnit.MILLISECONDS.toNanos(budget);
         var request = new HttpUriRequestBase(method, endpoint);
-        request.setHeader("X-Service-Token", credentials.bookingToPayment());
+        request.setHeader("X-Service-Token", token);
         request.setHeader("X-Correlation-ID", correlation.toString());
         request.setHeader("Accept", "application/json, application/problem+json");
         request.setConfig(RequestConfig.custom().setConnectionRequestTimeout(Timeout.ofMilliseconds(budget))
@@ -70,8 +80,8 @@ class PaymentTransport {
             request.setHeader("X-Workflow-Budget-Ms", Long.toString(remaining));
             return client.execute(request, response -> {
                 var entity = response.getEntity();
-                byte[] bytes = entity == null ? new byte[0] : entity.getContent().readNBytes(16_385);
-                if (bytes.length > 16_384) {
+                byte[] bytes = entity == null ? new byte[0] : entity.getContent().readNBytes(maxBody + 1);
+                if (bytes.length > maxBody) {
                     request.cancel();
                     return Reply.failed(Failure.INVALID_RESPONSE);
                 }
@@ -101,9 +111,9 @@ class PaymentTransport {
         calls.shutdownNow();
     }
 
-    enum Failure { BUDGET_EXHAUSTED, TIMEOUT, CONNECTION_ERROR, INVALID_RESPONSE }
+    public enum Failure { BUDGET_EXHAUSTED, TIMEOUT, CONNECTION_ERROR, INVALID_RESPONSE }
 
-    record Reply(int status, String body, Failure failure) {
+    public record Reply(int status, String body, Failure failure) {
         static Reply failed(Failure failure) {
             return new Reply(0, "", failure);
         }

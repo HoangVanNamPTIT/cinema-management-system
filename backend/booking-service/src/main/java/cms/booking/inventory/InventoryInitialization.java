@@ -29,8 +29,11 @@ class InventoryInitialization {
             controls = lock(snapshot.showtimeId());
         }
         var control = controls.getFirst();
-        if (!"OPEN".equals(control.state()) || control.version() != snapshot.version()) {
-            throw new IllegalStateException("Inventory snapshot is no longer eligible");
+        if (control.version() != snapshot.version()) {
+            throw new BookingInventoryController.Problem(409, "BK_INVENTORY_VERSION_MISMATCH");
+        }
+        if (!"OPEN".equals(control.state())) {
+            throw new BookingInventoryController.Problem(409, "BK_SHOWTIME_NOT_ELIGIBLE");
         }
         if (control.initialized()) {
             return;
@@ -39,7 +42,7 @@ class InventoryInitialization {
                 SELECT EXISTS(SELECT 1 FROM showtime_seats WHERE showtime_id=?)
                     OR EXISTS(SELECT 1 FROM booking_orders WHERE showtime_id=?)
                 """, Boolean.class, snapshot.showtimeId(), snapshot.showtimeId()))) {
-            throw new IllegalStateException("Unexpected existing inventory or order");
+            throw new BookingInventoryController.Problem(500, "BK_INVENTORY_INCONSISTENT");
         }
         jdbc.batchUpdate("""
                 INSERT INTO showtime_seats (showtime_id,physical_seat_id,seat_code,
@@ -65,7 +68,7 @@ class InventoryInitialization {
                 """, (row, index) -> new Control(row.getLong(1), row.getString(2), row.getBoolean(3)), id);
     }
 
-    private static void validate(Snapshot s) {
+    static void validate(Snapshot s) {
         if (s.showtimeId() < 1 || s.version() < 1 || s.roomId() < 1 || !s.end().isAfter(s.start())
                 || s.rows() < 1 || s.rows() > 26 || s.columns() < 1 || s.columns() > 30
                 || s.rows() * s.columns() > 500 || s.seats().size() != s.rows() * s.columns()) {

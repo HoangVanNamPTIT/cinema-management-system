@@ -37,7 +37,8 @@ class BookingSecurityConfiguration {
                 .authorizeHttpRequests(access -> access
                         .requestMatchers(HttpMethod.POST, "/api/v1/booking-orders/{orderId}/payments",
                                 "/api/v1/booking-orders/{orderId}/cancel").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/booking-orders", "/api/v1/booking-orders/{orderId}",
+                        .requestMatchers(HttpMethod.GET, "/api/v1/showtimes/{showtimeId}/seats",
+                                "/api/v1/booking-orders", "/api/v1/booking-orders/{orderId}",
                                 "/api/v1/booking-orders/{orderId}/ticket").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resource -> resource.bearerTokenResolver(BookingSecurityConfiguration::bearerToken)
