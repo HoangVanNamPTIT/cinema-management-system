@@ -58,6 +58,30 @@ class BookingCreateCutoffMySqlTest {
         tx.execute(scope -> service.rejectIfPastCutoff(command(UUID.randomUUID(), 1, 3, late.start(), 1)));
         assertEquals(stored, tx.execute(scope -> service.rejectIfPastCutoff(late)));
         assertEquals(3L, jdbc.queryForObject("SELECT highest_fencing_token FROM showtime_booking_controls", Long.class));
+
+        var start = now.plusHours(1);
+        tx.executeWithoutResult(scope -> new InventoryInitialization(jdbc).initialize(
+                new InventoryInitialization.Snapshot(2, 7, 1, start, start.plusMinutes(90), 1, 2,
+                        List.of(new InventoryInitialization.Seat(11, 1, 1, "A1"),
+                                new InventoryInitialization.Seat(12, 1, 2, "A2")))));
+        long seat = jdbc.queryForObject("SELECT MIN(id) FROM showtime_seats WHERE showtime_id=2", Long.class);
+        var create = new BookingCreateCutoff.Admission(UUID.randomUUID(), 2, 7, 1, 1, List.of(seat),
+                1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
+        tx.executeWithoutResult(scope -> {
+            assertEquals("COMPLETED", service.allocate(create).state());
+            scope.setRollbackOnly();
+        });
+        assertEquals("AVAILABLE", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=?", String.class, seat));
+        var allocated = tx.execute(scope -> service.allocate(create));
+        assertEquals("BOOKING_CREATED", allocated.result().path("resultType").asString());
+        assertEquals(allocated, tx.execute(scope -> service.allocate(create)));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM booking_orders", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM booking_items", Integer.class));
+        assertEquals("HELD", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=?", String.class, seat));
+        var overlap = new BookingCreateCutoff.Admission(UUID.randomUUID(), 2, 7, 2, 2, List.of(seat, seat + 1),
+                1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
+        assertEquals("BK_SEAT_UNAVAILABLE", tx.execute(scope -> service.allocate(overlap)).result().path("errorCode").asString());
+        assertEquals("AVAILABLE", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=?", String.class, seat + 1));
     }
 
     private static BookingCreateCutoff.Admission command(UUID id, long showtime, long fence,

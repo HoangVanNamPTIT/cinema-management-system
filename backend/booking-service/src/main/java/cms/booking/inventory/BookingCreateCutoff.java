@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,16 +17,27 @@ import tools.jackson.databind.json.JsonMapper;
 class BookingCreateCutoff {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
+    private final NamedParameterJdbcTemplate named;
 
     BookingCreateCutoff(JdbcTemplate jdbc, JsonMapper json) {
         this.jdbc = jdbc;
         this.json = json;
+        this.named = new NamedParameterJdbcTemplate(jdbc);
     }
 
     // Called only with immutable, authenticated Cinema admission evidence. A null result leaves
     // the operation undecided; the caller must not interpret it as accepted or rejected.
     @Transactional(isolation = Isolation.READ_COMMITTED)
     Terminal rejectIfPastCutoff(Admission command) {
+        return decide(command, false);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    Terminal allocate(Admission command) {
+        return decide(command, true);
+    }
+
+    private Terminal decide(Admission command, boolean allocate) {
         String context = context(command);
         var control = lock(command.showtimeId());
         var previous = jdbc.query("""
@@ -64,27 +76,76 @@ class BookingCreateCutoff {
             throw new Conflict("CREATE fence or schedule is ineligible");
         }
 
-        // Separate DB-clock statement after acquiring the control lock and validating admission.
+        List<Seat> seats = allocate && control.initialized() ? named.query("""
+                SELECT id,physical_seat_id,seat_code,`row_number`,column_number,status
+                FROM showtime_seats WHERE showtime_id=:showtime AND id IN (:ids) ORDER BY id FOR UPDATE
+                """, Map.of("showtime", command.showtimeId(), "ids", command.seats()),
+                (row, index) -> new Seat(row.getLong(1), row.getLong(2), row.getString(3),
+                        row.getInt(4), row.getInt(5), row.getString(6))) : List.of();
+        // Sample the database clock after the final seat and control locks.
         LocalDateTime decisionTime = clock();
+        String outcome = "REJECTED";
+        String error = "BK_SHOWTIME_NOT_ELIGIBLE";
+        Long orderId = null;
         if (beforeCutoff(decisionTime, command.start())) {
             if (controlAbsent) {
                 throw new Conflict("Database clock moved before cutoff during control creation");
             }
-            return null;
+            if (!allocate) {
+                return null;
+            }
+            if (!control.initialized()) {
+                throw new Conflict("CREATE requires initialized inventory");
+            }
+            if (seats.size() != command.seats().size()) {
+                error = "BK_SEAT_NOT_IN_SHOWTIME";
+            } else if (seats.stream().anyMatch(seat -> !"AVAILABLE".equals(seat.status()))) {
+                error = "BK_SEAT_UNAVAILABLE";
+            } else {
+                orderId = hold(command, seats, decisionTime);
+                outcome = "COMPLETED";
+            }
         }
-        String result = json.writeValueAsString(Map.of("resultType", "REJECTED",
-                "errorCode", "BK_SHOWTIME_NOT_ELIGIBLE"));
+        String result = json.writeValueAsString(orderId == null
+                ? Map.of("resultType", "REJECTED", "errorCode", error)
+                : Map.of("resultType", "BOOKING_CREATED", "orderId", orderId));
         jdbc.update("""
                 INSERT INTO booking_coordination_operations
                     (operation_id,showtime_id,operation_type,schedule_version,fencing_token,operation_state,
                      operation_context,terminal_result,created_at,updated_at,completed_at)
-                VALUES (?,?,'CREATE_BOOKING',?,?,'REJECTED',?,?,?,?,?)
+                VALUES (?,?,'CREATE_BOOKING',?,?,?,?,?,?,?,?)
                 """, command.operationId().toString(), command.showtimeId(), command.version(), command.fence(),
-                context, result, decisionTime, decisionTime, decisionTime);
+                outcome, context, result, decisionTime, decisionTime, decisionTime);
         jdbc.update("""
                 UPDATE showtime_booking_controls SET highest_fencing_token=?,updated_at=? WHERE showtime_id=?
                 """, command.fence(), decisionTime, command.showtimeId());
-        return new Terminal("REJECTED", json.readTree(result));
+        return new Terminal(outcome, json.readTree(result));
+    }
+
+    private long hold(Admission command, List<Seat> seats, LocalDateTime now) {
+        jdbc.update("""
+                INSERT INTO booking_orders (user_id,showtime_id,schedule_version,creation_operation_id,
+                    seat_count,unit_price,total_amount,movie_id,movie_title,room_id,room_name,showtime_start,showtime_end,
+                    created_at,expires_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """, command.userId(),command.showtimeId(),command.version(),command.operationId().toString(),
+                seats.size(),command.price(),Math.multiplyExact(command.price(),seats.size()),command.movieId(),
+                command.movieTitle(),command.roomId(),command.roomName(),command.start(),command.end(),
+                now,now.plusSeconds(300),now);
+        long orderId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        for (var seat : seats) {
+            jdbc.update("""
+                    INSERT INTO booking_items (order_id,showtime_id,showtime_seat_id,physical_seat_id,
+                        seat_code,`row_number`,column_number) VALUES (?,?,?,?,?,?,?)
+                    """, orderId,command.showtimeId(),seat.id(),seat.physical(),seat.code(),seat.row(),seat.column());
+            if (jdbc.update("""
+                    UPDATE showtime_seats SET status='HELD',current_order_id=?,updated_at=?
+                    WHERE id=? AND status='AVAILABLE'
+                    """, orderId,now,seat.id()) != 1) {
+                throw new Conflict("Locked seat changed unexpectedly");
+            }
+        }
+        return orderId;
     }
 
     private String context(Admission command) {
@@ -105,10 +166,10 @@ class BookingCreateCutoff {
 
     private Control lock(long showtimeId) {
         return jdbc.query("""
-                SELECT schedule_version,highest_fencing_token,control_state,start_time
+                SELECT schedule_version,highest_fencing_token,control_state,start_time,inventory_initialized
                 FROM showtime_booking_controls WHERE showtime_id=? FOR UPDATE
                 """, (row, index) -> new Control(row.getLong(1),row.getLong(2),row.getString(3),
-                row.getObject(4,LocalDateTime.class)),showtimeId).stream().findFirst().orElse(null);
+                row.getObject(4,LocalDateTime.class),row.getBoolean(5)),showtimeId).stream().findFirst().orElse(null);
     }
 
     record Admission(UUID operationId, long showtimeId, long version, long fence, long userId,
@@ -129,7 +190,8 @@ class BookingCreateCutoff {
         }
     }
     record Terminal(String state, JsonNode result) {}
-    private record Control(long version, long watermark, String state, LocalDateTime start) {}
+    private record Control(long version, long watermark, String state, LocalDateTime start, boolean initialized) {}
+    private record Seat(long id, long physical, String code, int row, int column, String status) {}
     private record Ledger(long showtimeId, String type, long version, long fence, String state, JsonNode context,
                           String result) {}
     static final class Conflict extends RuntimeException {
