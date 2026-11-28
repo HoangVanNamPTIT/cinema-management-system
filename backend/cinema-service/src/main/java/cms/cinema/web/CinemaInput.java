@@ -1,5 +1,7 @@
 package cms.cinema.web;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import tools.jackson.databind.JsonNode;
 
 public final class CinemaInput {
@@ -37,6 +39,17 @@ public final class CinemaInput {
 
     public static void requirePositiveId(long id) {
         if (id < 1) {
+            throw invalid();
+        }
+    }
+
+    public static LocalDate date(String value) {
+        if (!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            throw invalid();
+        }
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException failure) {
             throw invalid();
         }
     }

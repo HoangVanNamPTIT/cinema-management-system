@@ -8,7 +8,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -34,7 +33,7 @@ class PublicShowtimeController {
             HttpServletRequest request) {
         CinemaInput.requirePositiveId(movieId);
         var evaluation = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        LocalDate date = parseDate(dateValue);
+        LocalDate date = CinemaInput.date(dateValue);
         if (date.isBefore(LocalDate.ofInstant(evaluation, BUSINESS_ZONE))) {
             return response(List.of(), request);
         }
@@ -57,17 +56,6 @@ class PublicShowtimeController {
                             evaluation.isBefore(showStart.minusSeconds(300)));
                 }, movieId, LocalDateTime.ofInstant(evaluation, ZoneOffset.UTC), start, end);
         return response(rows, request);
-    }
-
-    private static LocalDate parseDate(String value) {
-        if (!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
-            throw CinemaInput.invalid();
-        }
-        try {
-            return LocalDate.parse(value);
-        } catch (DateTimeParseException failure) {
-            throw CinemaInput.invalid();
-        }
     }
 
     private ResponseEntity<List<PublicShowtime>> response(List<PublicShowtime> rows, HttpServletRequest request) {
