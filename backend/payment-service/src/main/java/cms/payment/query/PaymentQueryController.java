@@ -60,13 +60,21 @@ class PaymentQueryController {
 
     @GetMapping("/api/v1/admin/payment-transactions")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    ResponseEntity<Page> list(@RequestParam(name = "page", defaultValue = "0") long page,
-            @RequestParam(name = "size", defaultValue = "20") int size,
-            @RequestParam(name = "sort", defaultValue = "acceptedAt,desc") String sort, HttpServletRequest request) {
+    ResponseEntity<Page> list(@RequestParam(name = "page", required = false) String pageValue,
+            @RequestParam(name = "size", required = false) String sizeValue,
+            @RequestParam(name = "sort", required = false) String sort, HttpServletRequest request) {
+        long page;
+        int size;
+        try {
+            page = Long.parseLong(decimalOrDefault(pageValue, "0"));
+            size = Integer.parseInt(decimalOrDefault(sizeValue, "20"));
+        } catch (NumberFormatException failure) {
+            throw new QueryFailure(400, "SYS_INVALID_REQUEST");
+        }
         if (page < 0 || size < 1 || size > 100) {
             throw invalid();
         }
-        String order = switch (sort) {
+        String order = switch (sort == null ? "acceptedAt,desc" : sort) {
             case "acceptedAt,asc" -> "accepted_at ASC, id ASC";
             case "acceptedAt,desc" -> "accepted_at DESC, id DESC";
             default -> throw invalid();
@@ -77,6 +85,16 @@ class PaymentQueryController {
                 : jdbc.query(SELECT + " ORDER BY " + order + " LIMIT ? OFFSET ?",
                         PaymentQueryController::read, size, Math.multiplyExact(page, size));
         return response(new Page(rows, page, size, total, pages), request);
+    }
+
+    private static String decimalOrDefault(String value, String defaultValue) {
+        if (value == null) {
+            return defaultValue;
+        }
+        if (!value.matches("-?[0-9]+")) {
+            throw new QueryFailure(400, "SYS_INVALID_REQUEST");
+        }
+        return value;
     }
 
     private <T> ResponseEntity<T> response(T value, HttpServletRequest request) {
