@@ -74,3 +74,7 @@ Owner disposition 2026-11-29: BLK-C01 closed for CREATE-only under FIX-DEC16 at 
 FIX-DEC17 (owner approved 2026-11-29). API-CS-INT-02 checks the persisted CREATE owner before immutable context comparison and replay. A different owner receives CS_SHOWTIME_NOT_FOUND 404, mapped by Booking to BK_SHOWTIME_NOT_FOUND 404, with no owner details. Same-owner context mismatch remains CS_COORDINATION_CONTEXT_MISMATCH 409. The concealment response is not evidence of operation absence and cannot trigger abort. Existing fences, terminal replay and recovery remain in force.
 
 FIX-DEC18 (owner approved). API-CS-INT-02 successful submit includes admissionDisposition NEW or REPLAY from committed CS08. Status reads omit it. Booking maps validated BOOKING_CREATED to 201 for NEW and 200 for REPLAY, with durable known pending 202 and uncertain results 503. Absence, retry and timeout never establish NEW.
+
+**FIX-DEC19 (owner approved 2026-11-29).** API-CS-PUB-01 and API-CS-ADM-04 title keyword is limited to 100 Unicode code points after trimming. Blank means no filter. Match a literal case-insensitive and accent-insensitive substring. This resolves the pending keyword limit and matching semantics only.
+
+**FIX-DEC20 (owner approved 2026-11-29).** Movie duration on create and update is an integer from 1 through 600 minutes inclusive. This resolves the duration limit retained by FIX-DEC05 and supersedes the affected request bounds in the Cinema contract snapshot. DBD-140 remains applicable.
