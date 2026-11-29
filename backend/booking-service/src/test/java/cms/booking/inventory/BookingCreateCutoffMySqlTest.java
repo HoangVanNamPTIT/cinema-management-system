@@ -84,6 +84,19 @@ class BookingCreateCutoffMySqlTest {
         assertEquals(allocated, tx.execute(scope -> service.allocate(create)));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM booking_orders", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM booking_items", Integer.class));
+        var projection = new CreateOrderProjection(jdbc);
+        long orderId = allocated.result().path("orderId").asLong();
+        assertTrue(projection.current(2, orderId, create.operationId()).isEmpty());
+        assertTrue(projection.current(1, orderId, UUID.randomUUID()).isEmpty());
+        var view = projection.current(1, orderId, create.operationId()).orElseThrow();
+        var mapper = JsonMapper.builder().build();
+        var serialized = mapper.readTree(mapper.writeValueAsString(view));
+        assertEquals(13, serialized.size());
+        assertEquals("PENDING_PAYMENT", serialized.path("status").asString());
+        assertEquals(seat, serialized.path("seats").get(0).path("showtimeSeatId").asLong());
+        assertEquals("A1", serialized.path("seats").get(0).path("seatCode").asString());
+        assertEquals(view.createdAt().plusSeconds(300), view.expiresAt());
+        assertEquals(view.createdAt().toString(), serialized.path("createdAt").asString());
         assertEquals("HELD", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=?", String.class, seat));
         var overlap = new BookingCreateCutoff.Admission(UUID.randomUUID(), 2, 7, 2, 2, List.of(seat, seat + 1),
                 1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
