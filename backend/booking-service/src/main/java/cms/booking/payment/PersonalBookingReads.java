@@ -127,6 +127,36 @@ class PersonalBookingReads {
                 record.userId(), record.ticket()), request);
     }
 
+    @GetMapping("/api/v1/admin/showtimes/{showtimeId}/confirmed-orders")
+    ResponseEntity<List<ConfirmedOrder>> confirmedOrders(@PathVariable("showtimeId") long showtime,
+            HttpServletRequest request) {
+        requireId(showtime);
+        var orders = jdbc.query("""
+                SELECT c.control_state,o.id,o.user_id,o.showtime_id,o.total_amount,o.confirmed_at
+                FROM showtime_booking_controls c
+                LEFT JOIN booking_orders o ON o.showtime_id=c.showtime_id AND o.status='CONFIRMED'
+                  AND c.control_state IN ('CANCELLATION_BLOCKED','CANCELLED')
+                WHERE c.showtime_id=? ORDER BY o.id
+                """, (ResultSet row) -> {
+                    if (!row.next()) {
+                        throw rejected(404, "BK_SHOWTIME_NOT_FOUND");
+                    }
+                    String state = row.getString("control_state");
+                    if (!"CANCELLATION_BLOCKED".equals(state) && !"CANCELLED".equals(state)) {
+                        throw rejected(409, "BK_SHOWTIME_NOT_ELIGIBLE");
+                    }
+                    var confirmed = new ArrayList<ConfirmedOrder>();
+                    do {
+                        if (row.getObject("id") != null) {
+                            confirmed.add(new ConfirmedOrder(row.getLong("id"), row.getLong("user_id"),
+                                    row.getLong("showtime_id"), row.getLong("total_amount"), time(row, "confirmed_at")));
+                        }
+                    } while (row.next());
+                    return confirmed;
+                }, showtime);
+        return response(orders, request);
+    }
+
     private OrderDetail readDetail(long id, Long owner) {
         requireId(id);
         return jdbc.query("""
@@ -288,6 +318,7 @@ class PersonalBookingReads {
     record AdminSummary(long id, long showtimeId, String status, String movieTitle, String roomName,
                         Instant showtimeStart, int seatCount, long totalAmount, Instant createdAt, Instant expiresAt,
                         long userId) {}
+    record ConfirmedOrder(long orderId, long userId, long showtimeId, long totalAmount, Instant confirmedAt) {}
     record Page<T>(List<T> content, long page, long size, long totalElements, long totalPages) {}
     record Seat(long showtimeSeatId, String seatCode) {}
     record Attempt(String id, String status, String paymentTransactionId, Instant acceptedAt, Instant resolvedAt) {}
