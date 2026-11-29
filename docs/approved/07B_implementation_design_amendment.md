@@ -92,3 +92,7 @@ FIX-DEC18 (owner approved). API-CS-INT-02 successful submit includes admissionDi
 **FIX-DEC26 (owner approved).** AM-07A-03 supersedes the older BK-INT-04 no-op restriction. Actual UPDATE requires BK09 synchronization before BK15. No-op skips BK09. BK15 requires matching durable Cinema LOCAL_COMMITTED evidence, base version, fence and owned block, with no contradictory sync for a no-op.
 
 **FIX-DEC27 (owner approved).** After ambiguous BK08, WRK03 queries first. Validated absence permits a bounded resend of the same BK08 operation under the matching Cinema guard, immutable context and fence. A 404 alone never releases the guard. A matching durable rejection permits CS12 release before CS10. After CS10 recovery is forward-only.
+
+**FIX-DEC28 (owner approved).** CS08 persists immutable UPDATE targetVersion and target snapshot (movieId, roomId, startTime, ticketPrice, derived endTime) in Cinema operation_context without new columns. CS10 revalidates the target, guard, fence, version, references, overlap and history before committing. Replay preserves the context.
+
+**FIX-DEC29 (owner approved).** BK09 preserves same-room seat identities. For a cross-room change, an uninitialized inventory receives the snapshot and version without seats. An initialized inventory with no order history replaces seats atomically from validated layout. History or uncertainty prevents replacement. Sync replay is idempotent. Failure rolls back and retains the block.

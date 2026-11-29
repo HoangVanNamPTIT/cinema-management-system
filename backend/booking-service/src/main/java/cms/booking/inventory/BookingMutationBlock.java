@@ -1,6 +1,9 @@
 package cms.booking.inventory;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -83,6 +86,84 @@ class BookingMutationBlock {
         return new Outcome(state, result);
     }
 
+    // The internal sender supplies a validated CS10 snapshot from the durable Cinema operation.
+    void synchronizeFromCommittedCinema(Command command, Sync sync, long deadline) {
+        var snapshot = new InventoryInitialization.Snapshot(command.showtime(), command.target(), sync.room(),
+                sync.start(), sync.end(), sync.rows(), sync.columns(), sync.seats());
+        InventoryInitialization.validate(snapshot);
+        if (command.base() == command.target()) {
+            throw conflict("BK_COORDINATION_INVALID_STATE");
+        }
+        var context = json.createObjectNode().put("targetScheduleVersion", command.target());
+        context.putObject("scheduleSnapshot").put("movieId", sync.movie()).put("movieTitle", sync.title())
+                .put("roomId", sync.room()).put("roomName", sync.roomName())
+                .put("startTime", sync.start().toInstant(ZoneOffset.UTC).toString())
+                .put("endTime", sync.end().toInstant(ZoneOffset.UTC).toString()).put("ticketPrice", sync.price());
+        var layout = context.putObject("roomLayout").put("rowCount", sync.rows()).put("columnCount", sync.columns())
+                .putArray("physicalSeats");
+        sync.seats().forEach(seat -> layout.addObject().put("physicalSeatId", seat.id()).put("seatCode", seat.code())
+                .put("rowNumber", seat.row()).put("columnNumber", seat.column()));
+        String encoded = context.toString();
+        database.execute(deadline, () -> {
+            var control = lock(command.showtime());
+            var prior = existing(command, control);
+            if (prior == null) {
+                throw conflict("BK_COORDINATION_OPERATION_NOT_FOUND");
+            }
+            if (("COMPLETED".equals(prior.outcome().state()) || (control != null
+                    && control.version() == command.target() && "BLOCK_ESTABLISHED".equals(prior.outcome().state())))
+                    && prior.context().equals(json.readTree(encoded))) {
+                return null;
+            }
+            if (!"BLOCK_ESTABLISHED".equals(prior.outcome().state()) || control.version() != command.base()
+                    || prior.context().size() != 1) {
+                throw conflict("BK_COORDINATION_INVALID_STATE");
+            }
+            if (Boolean.TRUE.equals(jdbc.queryForObject(
+                    "SELECT EXISTS(SELECT 1 FROM booking_orders WHERE showtime_id=?)", Boolean.class, command.showtime()))) {
+                throw conflict("BK_COORDINATION_INVALID_STATE");
+            }
+            var current = jdbc.query("""
+                    SELECT physical_seat_id,`row_number`,column_number,seat_code,status,current_order_id
+                    FROM showtime_seats WHERE showtime_id=? ORDER BY id FOR UPDATE
+                    """, (row, index) -> new CurrentSeat(new InventoryInitialization.Seat(row.getLong(1),
+                    row.getInt(2), row.getInt(3), row.getString(4)),
+                    "AVAILABLE".equals(row.getString(5)) && row.getObject(6) == null), command.showtime());
+            if (current.stream().anyMatch(seat -> !seat.available())
+                    || (control.initialized() && (current.isEmpty() || control.room() == null))
+                    || (!control.initialized() && !current.isEmpty())) {
+                throw conflict("BK_COORDINATION_INVALID_STATE");
+            }
+            if (control.initialized()) {
+                if (Long.valueOf(sync.room()).equals(control.room())) {
+                    var currentLayout = current.stream().map(CurrentSeat::seat)
+                            .sorted(Comparator.comparingInt(InventoryInitialization.Seat::row)
+                                    .thenComparingInt(InventoryInitialization.Seat::column)).toList();
+                    if (!currentLayout.equals(sync.seats())) {
+                        throw conflict("BK_COORDINATION_CONTEXT_MISMATCH");
+                    }
+                } else {
+                    jdbc.update("DELETE FROM showtime_seats WHERE showtime_id=?", command.showtime());
+                    for (var seat : sync.seats()) {
+                        jdbc.update("""
+                                INSERT INTO showtime_seats(showtime_id,physical_seat_id,`row_number`,column_number,
+                                    seat_code,created_at,updated_at) VALUES (?,?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                                """, command.showtime(), seat.id(), seat.row(), seat.column(), seat.code());
+                    }
+                }
+            }
+            jdbc.update("""
+                    UPDATE showtime_booking_controls SET schedule_version=?,room_id=?,start_time=?,end_time=?,
+                        updated_at=UTC_TIMESTAMP(6) WHERE showtime_id=?
+                    """, command.target(), sync.room(), sync.start(), sync.end(), command.showtime());
+            jdbc.update("""
+                    UPDATE booking_coordination_operations SET operation_context=?,updated_at=UTC_TIMESTAMP(6)
+                    WHERE operation_id=?
+                    """, encoded, command.id().toString());
+            return null;
+        });
+    }
+
     // The C02 caller must supply the identity of a validated, durably committed Cinema update.
     Outcome completeFromCommittedCinema(Command command, long deadline) {
         return database.execute(deadline, () -> {
@@ -147,10 +228,10 @@ class BookingMutationBlock {
 
     private Control lock(long showtime) {
         return jdbc.query("""
-                SELECT schedule_version,highest_fencing_token,control_state,active_operation_id
+                SELECT schedule_version,highest_fencing_token,control_state,active_operation_id,room_id,inventory_initialized
                 FROM showtime_booking_controls WHERE showtime_id=? FOR UPDATE
                 """, (row, index) -> new Control(row.getLong(1), row.getLong(2), row.getString(3),
-                row.getString(4)), showtime).stream().findFirst().orElse(null);
+                row.getString(4), row.getObject(5, Long.class), row.getBoolean(6)), showtime).stream().findFirst().orElse(null);
     }
 
     private LocalDateTime clock() {
@@ -170,6 +251,27 @@ class BookingMutationBlock {
     }
 
     record Outcome(String state, JsonNode result) {}
-    private record Control(long version, long fence, String state, String active) {}
+    record Sync(long movie, String title, long room, String roomName, LocalDateTime start, LocalDateTime end,
+                long price, int rows, int columns, List<InventoryInitialization.Seat> seats) {
+        Sync {
+            if (movie < 1 || !text(title, 255) || !text(roomName, 100) || price < 1 || price > 10_000_000
+                    || !timestamp(start) || !timestamp(end)) {
+                throw new IllegalArgumentException("Invalid Cinema schedule snapshot");
+            }
+            seats = List.copyOf(seats);
+        }
+
+        private static boolean text(String value, int max) {
+            return value != null && !value.isBlank() && value.codePointCount(0, value.length()) <= max;
+        }
+
+        private static boolean timestamp(LocalDateTime value) {
+            return value != null && value.getYear() >= 1000 && value.getYear() <= 9999
+                    && value.getNano() % 1000 == 0;
+        }
+    }
+
+    private record CurrentSeat(InventoryInitialization.Seat seat, boolean available) {}
+    private record Control(long version, long fence, String state, String active, Long room, boolean initialized) {}
     private record Stored(JsonNode context, Outcome outcome) {}
 }

@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.UUID;
+import java.util.List;
+import java.time.LocalDateTime;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -63,6 +65,68 @@ class BookingMutationBlockMySqlTest {
                 () -> restarted.completeFromCommittedCinema(actual, deadline())).getMessage());
         assertEquals("MUTATION_BLOCKED", jdbc.queryForObject(
                 "SELECT control_state FROM showtime_booking_controls WHERE showtime_id=202", String.class));
+        var start = LocalDateTime.of(2080, 1, 1, 0, 0);
+        var layout = List.of(new InventoryInitialization.Seat(50, 1, 1, "A1"));
+        var snapshot = new BookingMutationBlock.Sync(1, "Film", 50, "Room", start, start.plusHours(1), 100, 1, 1, layout);
+        restarted.synchronizeFromCommittedCinema(actual, snapshot, deadline());
+        assertEquals("MUTATION_BLOCKED:8:50:0", jdbc.queryForObject("""
+                SELECT CONCAT(control_state,':',schedule_version,':',room_id,':',inventory_initialized)
+                FROM showtime_booking_controls WHERE showtime_id=202
+                """, String.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM showtime_seats WHERE showtime_id=202", Integer.class));
+        var afterReconnect = service(new JdbcTemplate(source));
+        afterReconnect.synchronizeFromCommittedCinema(actual, snapshot, deadline());
+        assertEquals("COMPLETED", afterReconnect.completeFromCommittedCinema(actual, deadline()).state());
+        afterReconnect.synchronizeFromCommittedCinema(actual, snapshot, deadline());
+
+        var sameRoom = new BookingMutationBlock.Command(UUID.randomUUID(), 204, 7, 6, 8);
+        var crossRoom = new BookingMutationBlock.Command(UUID.randomUUID(), 205, 7, 7, 8);
+        jdbc.update("""
+                INSERT INTO showtime_booking_controls(showtime_id,schedule_version,room_id,start_time,end_time,
+                    inventory_initialized,created_at,updated_at)
+                VALUES (204,7,50,?,?,TRUE,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)),
+                       (205,7,40,?,?,TRUE,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)),
+                       (206,7,40,?,?,TRUE,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """, start, start.plusHours(1), start, start.plusHours(1), start, start.plusHours(1));
+        jdbc.update("""
+                INSERT INTO showtime_seats(id,showtime_id,physical_seat_id,seat_code,`row_number`,column_number,created_at,updated_at)
+                VALUES(400,204,50,'A1',1,1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)),
+                      (401,205,40,'A1',1,1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)),
+                      (402,206,40,'A1',1,1,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
+                """);
+        restarted.establish(sameRoom, deadline());
+        restarted.synchronizeFromCommittedCinema(sameRoom, snapshot, deadline());
+        assertEquals(400L, jdbc.queryForObject("SELECT id FROM showtime_seats WHERE showtime_id=204", Long.class));
+        restarted.establish(crossRoom, deadline());
+        restarted.synchronizeFromCommittedCinema(crossRoom, snapshot, deadline());
+        var replacement = jdbc.queryForObject("SELECT id FROM showtime_seats WHERE showtime_id=205", Long.class);
+        org.junit.jupiter.api.Assertions.assertNotEquals(401L, replacement);
+        afterReconnect.synchronizeFromCommittedCinema(crossRoom, snapshot, deadline());
+        assertEquals(replacement, jdbc.queryForObject("SELECT id FROM showtime_seats WHERE showtime_id=205", Long.class));
+        assertEquals("50:MUTATION_BLOCKED:8", jdbc.queryForObject("""
+                SELECT CONCAT(room_id,':',control_state,':',schedule_version)
+                FROM showtime_booking_controls WHERE showtime_id=205
+                """, String.class));
+        var rollback = new BookingMutationBlock.Command(UUID.randomUUID(), 206, 7, 8, 8);
+        restarted.establish(rollback, deadline());
+        var failingJdbc = new JdbcTemplate(source) {
+            @Override
+            public int update(String sql, Object... args) {
+                if (sql.contains("INSERT INTO showtime_seats")) {
+                    assertEquals(0, queryForObject("SELECT COUNT(*) FROM showtime_seats WHERE showtime_id=206",
+                            Integer.class));
+                    throw new org.springframework.dao.DataIntegrityViolationException("Forced replacement failure");
+                }
+                return super.update(sql, args);
+            }
+        };
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> service(failingJdbc).synchronizeFromCommittedCinema(rollback, snapshot, deadline()));
+        assertEquals("40:MUTATION_BLOCKED:7", jdbc.queryForObject("""
+                SELECT CONCAT(room_id,':',control_state,':',schedule_version)
+                FROM showtime_booking_controls WHERE showtime_id=206
+                """, String.class));
+        assertEquals(402L, jdbc.queryForObject("SELECT id FROM showtime_seats WHERE showtime_id=206", Long.class));
 
         jdbc.update("""
                 INSERT INTO showtime_booking_controls(showtime_id,schedule_version,created_at,updated_at)
