@@ -88,3 +88,7 @@ FIX-DEC18 (owner approved). API-CS-INT-02 successful submit includes admissionDi
 **FIX-DEC24 (owner approved).** The first CS11 CANCEL commit increments the showtime schedule version once and sets cancelledAt and updatedAt from the Cinema database UTC clock. It preserves other schedule fields. Replay changes nothing. The CS08 admission version remains immutable in operation identity and C02 commands.
 
 **FIX-DEC25 (owner approved).** BK11 processes at most 20 eligible PENDING_PAYMENT orders per transaction in ascending ID order. Revalidate under lock, preserve unresolved payment protection, and allow replay to process the next batch. BK12 finalizes only when eligible processing is complete.
+
+**FIX-DEC26 (owner approved).** AM-07A-03 supersedes the older BK-INT-04 no-op restriction. Actual UPDATE requires BK09 synchronization before BK15. No-op skips BK09. BK15 requires matching durable Cinema LOCAL_COMMITTED evidence, base version, fence and owned block, with no contradictory sync for a no-op.
+
+**FIX-DEC27 (owner approved).** After ambiguous BK08, WRK03 queries first. Validated absence permits a bounded resend of the same BK08 operation under the matching Cinema guard, immutable context and fence. A 404 alone never releases the guard. A matching durable rejection permits CS12 release before CS10. After CS10 recovery is forward-only.
