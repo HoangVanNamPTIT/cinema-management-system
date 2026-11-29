@@ -2,6 +2,7 @@ package cms.booking.inventory;
 
 import cms.booking.payment.PaymentTransport;
 import cms.booking.security.BookingHttpProblems;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -33,15 +34,18 @@ class BookingCreateIngress {
     private final BookingHttpProblems problems;
     private final JsonMapper json;
     private final URI cinema;
+    private final CinemaCircuit breaker;
 
     BookingCreateIngress(PaymentTransport transport, BookingInventoryController inventory, CreateOrderProjection orders,
-            BookingHttpProblems problems, JsonMapper json, @Value("${CMS_BOOKING_CINEMA_URL}") URI cinema) {
+            BookingHttpProblems problems, JsonMapper json, CinemaCircuit breaker,
+            @Value("${CMS_BOOKING_CINEMA_URL}") URI cinema) {
         this.transport = transport;
         this.inventory = inventory;
         this.orders = orders;
         this.problems = problems;
         this.json = json;
         this.cinema = cinema;
+        this.breaker = breaker;
     }
 
     @PostMapping(path = "/api/v1/booking-orders", consumes = "application/json")
@@ -69,17 +73,14 @@ class BookingCreateIngress {
             }
         }
         UUID trace = UUID.fromString(correlation);
-        var status = transport.cinemaCreateStatus(cinema, operation, trace, deadline);
-        var observed = decode(status);
+        var observed = breaker.call(() -> validate(transport.cinemaCreateStatus(cinema, operation, trace, deadline),
+                operation, 0, 0, 0, false));
         long version;
         long observedFence = 0;
-        if (status.status() == 200 && operation.toString().equals(observed.path("operationId").asString())
-                && "CREATE_BOOKING".equals(observed.path("operationType").asString())
-                && positive(observed.path("showtimeId")) > 0 && positive(observed.path("fencingToken")) > 0
-                && positive(observed.path("scheduleVersion")) > 0 && observed.has("result")) {
+        if (!observed.has("code")) {
             version = positive(observed.path("scheduleVersion"));
             observedFence = positive(observed.path("fencingToken"));
-        } else if (status.status() == 404 && matchesProblem(observed, 404, "CS_COORDINATION_OPERATION_NOT_FOUND")) {
+        } else if (matchesProblem(observed, 404, "CS_COORDINATION_OPERATION_NOT_FOUND")) {
             try {
                 version = inventory.layout(showtime, correlation, deadline).getBody().scheduleVersion();
             } catch (BookingInventoryController.Problem failure) {
@@ -98,25 +99,14 @@ class BookingCreateIngress {
                 .put("userId", owner).put("expectedScheduleVersion", version);
         var array = payload.putArray("showtimeSeatIds");
         seats.forEach(array::add);
-        var submitted = transport.cinemaCreateSubmit(cinema, showtime, payload.toString(), trace, deadline);
-        var content = decode(submitted);
-        if (submitted.status() != 200) {
-            String code = content.path("code").asString();
-            var mapped = matchesProblem(content, submitted.status(), code)
-                    ? CreateResponseMapping.beforeAdmission(code)
-                    : CreateResponseMapping.beforeAdmission(null);
+        long knownFence = observedFence;
+        var content = breaker.call(() -> validate(transport.cinemaCreateSubmit(cinema, showtime, payload.toString(),
+                trace, deadline), operation, showtime, version, knownFence, true));
+        if (content.has("code")) {
+            var mapped = CreateResponseMapping.beforeAdmission(content.path("code").asString());
             return problem(request, response, mapped.status(), mapped.code());
         }
         String disposition = content.path("admissionDisposition").asString();
-        long fence = positive(content.path("fencingToken"));
-        if (!operation.toString().equals(content.path("operationId").asString())
-                || positive(content.path("showtimeId")) != showtime || positive(content.path("scheduleVersion")) != version
-                || fence < 1 || !"CREATE_BOOKING".equals(content.path("operationType").asString())
-                || !content.has("result")
-                || (observedFence > 0 && (fence != observedFence || !"REPLAY".equals(disposition)))
-                || !("NEW".equals(disposition) || "REPLAY".equals(disposition))) {
-            return problem(request, response, 503, "SYS_OPERATION_OUTCOME_UNKNOWN");
-        }
         var mapping = CreateResponseMapping.durable(operation, owner, owner, true, disposition, false,
                 content.path("operationState").asString(), content.path("result"));
         if (mapping.code() != null) {
@@ -132,6 +122,60 @@ class BookingCreateIngress {
         }
         return ResponseEntity.status(mapping.status()).header("X-Correlation-ID", correlation)
                 .body(projection.get());
+    }
+
+    private JsonNode validate(PaymentTransport.Reply reply, UUID operation, long showtime, long version,
+            long knownFence, boolean submit) {
+        if (reply.failure() == PaymentTransport.Failure.BUDGET_EXHAUSTED) {
+            throw new CinemaCircuit.Ignored();
+        }
+        if (reply.failure() != null) {
+            throw new CinemaCircuit.Technical();
+        }
+        var body = decode(reply);
+        if (reply.status() != 200) {
+            String code = body.path("code").asString();
+            int status = reply.status();
+            if (status >= 500) {
+                var mapped = CreateResponseMapping.beforeAdmission(code);
+                if (submit && matchesProblem(body, status, code) && mapped.status() == status) {
+                    throw new CinemaCircuit.Technical(mapped);
+                }
+                throw new CinemaCircuit.Technical();
+            }
+            if ((status == 401 && matchesProblem(body, status, "SYS_AUTHENTICATION_REQUIRED"))
+                    || (status == 403 && matchesProblem(body, status, "SYS_ACCESS_DENIED"))) {
+                throw new CinemaCircuit.Ignored();
+            }
+            if (matchesProblem(body, status, code)
+                    && ((status == 400 && ("SYS_INVALID_REQUEST".equals(code) || "SYS_VALIDATION_FAILED".equals(code)))
+                    || (!submit && status == 404 && "CS_COORDINATION_OPERATION_NOT_FOUND".equals(code))
+                    || (submit && (status == 404 || status == 409)
+                    && CreateResponseMapping.beforeAdmission(code).status() == status)
+                    || (submit && status == 415 && "SYS_UNSUPPORTED_MEDIA_TYPE".equals(code))
+                    || (submit && status == 422 && "SYS_BUSINESS_RULE_VIOLATION".equals(code)))) {
+                return body;
+            }
+            throw new CinemaCircuit.Technical();
+        }
+        String disposition = body.path("admissionDisposition").asString();
+        long fence = positive(body.path("fencingToken"));
+        if (body.has("code") || !operation.toString().equals(body.path("operationId").asString())
+                || positive(body.path("showtimeId")) < 1 || positive(body.path("scheduleVersion")) < 1
+                || fence < 1 || !"CREATE_BOOKING".equals(body.path("operationType").asString())
+                || !body.has("result") || (!submit && body.has("admissionDisposition"))
+                || (submit && (positive(body.path("showtimeId")) != showtime
+                        || positive(body.path("scheduleVersion")) != version
+                        || !("NEW".equals(disposition) || "REPLAY".equals(disposition))
+                        || (knownFence > 0 && (fence != knownFence || !"REPLAY".equals(disposition)))))) {
+            throw new CinemaCircuit.Technical();
+        }
+        var mapped = CreateResponseMapping.durable(operation, 1, 1, true, submit ? disposition : "REPLAY",
+                false, body.path("operationState").asString(), body.path("result"));
+        if (mapped.status() == 503) {
+            throw new CinemaCircuit.Technical();
+        }
+        return body;
     }
 
     private JsonNode decode(PaymentTransport.Reply reply) {
@@ -169,6 +213,17 @@ class BookingCreateIngress {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     void malformed(HttpServletRequest request, HttpServletResponse response) throws IOException {
         problems.write(request, response, 400, "SYS_INVALID_REQUEST");
+    }
+
+    @ExceptionHandler(CinemaCircuit.Technical.class)
+    void technical(CinemaCircuit.Technical failure, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        problems.write(request, response, failure.response().status(), failure.response().code());
+    }
+
+    @ExceptionHandler({CinemaCircuit.Ignored.class, CallNotPermittedException.class})
+    void outcomeUnknown(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        problems.write(request, response, 503, "SYS_OPERATION_OUTCOME_UNKNOWN");
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

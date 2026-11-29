@@ -6,10 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
-import java.time.Duration;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
-import io.github.resilience4j.circuitbreaker.CircuitBreaker;
-import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -38,21 +35,18 @@ class BookingInventoryController {
     private final JsonMapper json;
     private final BookingHttpProblems problems;
     private final String origin;
-    private final CircuitBreaker cinema = CircuitBreaker.of("CB01", CircuitBreakerConfig.custom()
-            .slidingWindowSize(10).minimumNumberOfCalls(5).failureRateThreshold(50)
-            .waitDurationInOpenState(Duration.ofSeconds(10)).permittedNumberOfCallsInHalfOpenState(3)
-            .slowCallRateThreshold(100).slowCallDurationThreshold(Duration.ofMillis(800))
-            .ignoreException(error -> error instanceof Problem failure && failure.ignoredByBreaker)
-            .build());
+    private final CinemaCircuit cinema;
 
     BookingInventoryController(InventoryInitialization inventory, PaymentTransport transport, JdbcTemplate jdbc,
-            JsonMapper json, BookingHttpProblems problems, @Value("${CMS_BOOKING_CINEMA_URL:}") String origin) {
+            JsonMapper json, BookingHttpProblems problems, CinemaCircuit cinema,
+            @Value("${CMS_BOOKING_CINEMA_URL:}") String origin) {
         this.inventory = inventory;
         this.transport = transport;
         this.jdbc = jdbc;
         this.json = json;
         this.problems = problems;
         this.origin = origin;
+        this.cinema = cinema;
     }
 
     @GetMapping("/api/v1/showtimes/{showtimeId}/seats")
@@ -69,7 +63,7 @@ class BookingInventoryController {
         }
         Context context;
         try {
-            context = cinema.executeSupplier(() -> parse(
+            context = cinema.call(() -> parse(
                     transport.cinemaContext(URI.create(origin), id, UUID.fromString(correlation), deadline), id));
         } catch (CallNotPermittedException open) {
             throw unavailable();
@@ -250,6 +244,10 @@ class BookingInventoryController {
     static final class Problem extends RuntimeException {
         private final int status;
         private final boolean ignoredByBreaker;
+
+        boolean ignoredByBreaker() {
+            return ignoredByBreaker;
+        }
 
         Problem(int status, String code) {
             this(status, code, false);
