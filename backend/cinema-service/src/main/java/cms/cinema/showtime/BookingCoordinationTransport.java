@@ -47,6 +47,10 @@ class BookingCoordinationTransport {
                 "POST", json, UUID.randomUUID(), deadline, 1000);
     }
 
+    Reply cancellation(URI origin, long showtime, String step, String json, long deadline) {
+        return exchange(origin.resolve(PATH + showtime + "/" + step), "POST", json, UUID.randomUUID(), deadline, 1000);
+    }
+
     private Reply exchange(URI endpoint, String method, String json, UUID correlation, long deadline, int cap) {
         return exchange(endpoint, method, json, correlation, deadline, cap, credentials.cinemaToBooking(), 16_384);
     }

@@ -84,3 +84,7 @@ FIX-DEC18 (owner approved). API-CS-INT-02 successful submit includes admissionDi
 **FIX-DEC22 (owner approved 2026-11-29).** CS05 rename-only locks the room and changes only name and updated_at. A no-op preserves the timestamp. Seat IDs, dimensions and history are preserved, and existing conflict contracts apply. Layout regeneration remains outside this approval.
 
 **FIX-DEC23 (owner approved 2026-11-29, CANCEL only).** After ambiguous BK10, WRK03 queries the same operation. Validated absence permits bounded BK10 resend using the identical operation ID, fence and immutable context under the matching Cinema guard. BK10 validates context and replays existing results before new-admission fence checks. Existing version, control and deadline rules apply. No safe abort. After block commit, recovery proceeds forward. Unknown or mismatched results retain the guard. CS12 releases only on matching durable rejection or BK12-confirmed completion.
+
+**FIX-DEC24 (owner approved).** The first CS11 CANCEL commit increments the showtime schedule version once and sets cancelledAt and updatedAt from the Cinema database UTC clock. It preserves other schedule fields. Replay changes nothing. The CS08 admission version remains immutable in operation identity and C02 commands.
+
+**FIX-DEC25 (owner approved).** BK11 processes at most 20 eligible PENDING_PAYMENT orders per transaction in ascending ID order. Revalidate under lock, preserve unresolved payment protection, and allow replay to process the next batch. BK12 finalizes only when eligible processing is complete.

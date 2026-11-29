@@ -39,6 +39,9 @@ public class BookingInternalSecurity {
         return http.securityMatchers(matchers -> matchers.requestMatchers(
                 paths.matcher(GET, "/internal/v1/coordination-operations/{operationId}"),
                 paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/booking-operations"),
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/cancellation-blocks"),
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/cancellation-processing"),
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/cancellation-completion"),
                 paths.matcher(POST, "/internal/v1/coordination-operations/{operationId}/abort")))
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)

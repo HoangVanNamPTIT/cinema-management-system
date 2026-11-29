@@ -5,6 +5,8 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,6 +38,110 @@ class BookingCancellationBlock {
         }
     }
 
+    Processing process(Identity identity, long deadline) {
+        return transactions.execute(deadline, () -> {
+            var stored = blocked(identity);
+            if ("COMPLETED".equals(stored.operationState())) {
+                return new Processing(identity.id(), stored.operationState(), 0, 0);
+            }
+            var orders = jdbc.query("""
+                    SELECT id,seat_count FROM booking_orders
+                    WHERE showtime_id=? AND status='PENDING_PAYMENT'
+                      AND NOT EXISTS (SELECT 1 FROM payment_attempts WHERE reserved_order_key=booking_orders.id)
+                    ORDER BY id LIMIT 20 FOR UPDATE
+                    """, (row, index) -> new Order(row.getLong(1), row.getInt(2)), identity.showtime());
+            if (!orders.isEmpty()) {
+                var named = new NamedParameterJdbcTemplate(jdbc);
+                var ids = orders.stream().map(Order::id).toList();
+                var seats = named.query("""
+                        SELECT i.order_id,s.id,s.status,s.current_order_id
+                        FROM booking_items i JOIN showtime_seats s ON s.id=i.showtime_seat_id AND s.showtime_id=i.showtime_id
+                        WHERE i.order_id IN (:ids) AND i.showtime_id=:showtime ORDER BY s.id FOR UPDATE
+                        """, Map.of("ids", ids, "showtime", identity.showtime()),
+                        (row, index) -> new Seat(row.getLong(1), row.getLong(2), row.getString(3),
+                                row.getObject(4, Long.class)));
+                for (var order : orders) {
+                    long held = seats.stream().filter(seat -> seat.order() == order.id()
+                            && "HELD".equals(seat.status()) && Long.valueOf(order.id()).equals(seat.owner())).count();
+                    if (held != order.seats()) {
+                        throw new IllegalStateException("Cancellation inventory inconsistent");
+                    }
+                }
+                if (seats.size() != orders.stream().mapToInt(Order::seats).sum()) {
+                    throw new IllegalStateException("Cancellation inventory count inconsistent");
+                }
+                var now = clock();
+                for (var seat : seats) {
+                    jdbc.update("UPDATE showtime_seats SET status='AVAILABLE',current_order_id=NULL,updated_at=? WHERE id=?",
+                            now, seat.id());
+                }
+                for (var order : orders) {
+                    jdbc.update("""
+                            UPDATE booking_orders SET status='CANCELLED',cancellation_reason='SHOWTIME_CANCELLED',
+                                cancelled_at=?,updated_at=? WHERE id=?
+                            """, now, now, order.id());
+                }
+            }
+            return new Processing(identity.id(), stored.operationState(), orders.size(), remaining(identity.showtime()));
+        });
+    }
+
+    BookingCoordinationStatus.Status complete(Identity identity, long deadline) {
+        return transactions.execute(deadline, () -> {
+            var stored = blocked(identity);
+            if ("COMPLETED".equals(stored.operationState())) {
+                return stored;
+            }
+            if (remaining(identity.showtime()) != 0) {
+                throw conflict("BK_COORDINATION_INVALID_STATE");
+            }
+            var now = clock();
+            var result = json.createObjectNode().put("resultType", "SHOWTIME_CANCELLED");
+            jdbc.update("""
+                    UPDATE showtime_booking_controls SET control_state='CANCELLED',active_operation_id=NULL,
+                        cancellation_finalized_at=?,updated_at=? WHERE showtime_id=?
+                    """, now, now, identity.showtime());
+            jdbc.update("""
+                    UPDATE booking_coordination_operations SET operation_state='COMPLETED',terminal_result=?,
+                        completed_at=?,updated_at=? WHERE operation_id=?
+                    """, result.toString(), now, now, identity.id().toString());
+            return new BookingCoordinationStatus.Status(stored.operationId(), stored.scheduleVersion(),
+                    stored.fencingToken(), stored.showtimeId(), TYPE, "COMPLETED", stored.blockedAt(), result);
+        });
+    }
+
+    private BookingCoordinationStatus.Status blocked(Identity identity) {
+        var control = lock(identity.showtime());
+        var start = jdbc.query("""
+                SELECT JSON_UNQUOTE(JSON_EXTRACT(operation_context,'$.startTime'))
+                FROM booking_coordination_operations WHERE operation_id=?
+                """, (row, index) -> row.getString(1), identity.id().toString());
+        if (start.isEmpty()) {
+            throw conflict("BK_COORDINATION_OPERATION_NOT_FOUND");
+        }
+        if (start.getFirst() == null) {
+            throw conflict("BK_COORDINATION_CONTEXT_MISMATCH");
+        }
+        var command = new Command(identity.id(), identity.showtime(), identity.version(), identity.fence(),
+                LocalDateTime.ofInstant(java.time.Instant.parse(start.getFirst()), ZoneOffset.UTC));
+        var prior = existing(command, control);
+        if (!"BLOCK_ESTABLISHED".equals(prior.operationState()) && !"COMPLETED".equals(prior.operationState())) {
+            throw conflict("BK_COORDINATION_INVALID_STATE");
+        }
+        return prior;
+    }
+
+    private long remaining(long showtime) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM booking_orders WHERE showtime_id=? AND status='PENDING_PAYMENT'
+                    AND NOT EXISTS (SELECT 1 FROM payment_attempts WHERE reserved_order_key=booking_orders.id)
+                """, Long.class, showtime);
+    }
+
+    private LocalDateTime clock() {
+        return jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", (row, index) -> row.getObject(1, LocalDateTime.class));
+    }
+
     private BookingCoordinationStatus.Status establishLocked(Command command) {
         var control = lock(command.showtime());
         var previous = existing(command, control);
@@ -59,7 +165,7 @@ class BookingCancellationBlock {
                 || (control.start() != null && !control.start().equals(command.start()))) {
             throw conflict("BK_COORDINATION_CONTEXT_MISMATCH");
         }
-        var now = jdbc.queryForObject("SELECT UTC_TIMESTAMP(6)", (row, index) -> row.getObject(1, LocalDateTime.class));
+        var now = clock();
         boolean block = now.isBefore(command.start());
         String id = command.id().toString();
         String state = block ? "BLOCK_ESTABLISHED" : "REJECTED";
@@ -144,4 +250,8 @@ class BookingCancellationBlock {
     }
 
     private record Control(long version, long fence, String state, LocalDateTime start, String active) {}
+    record Identity(UUID id, long showtime, long version, long fence) {}
+    record Processing(UUID operationId, String operationState, int processedOrderCount, long remainingCancellableOrders) {}
+    private record Order(long id, int seats) {}
+    private record Seat(long order, long id, String status, Long owner) {}
 }

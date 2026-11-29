@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.function.Predicate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,6 +48,35 @@ class BookingCreateRemote {
                 .put("scheduleVersion", identity.version()).put("fencingToken", identity.fence());
         body.set("businessContext", context);
         return call(identity, true, () -> transport.abort(origin, identity.id(), body.toString(), deadline));
+    }
+
+    BookingCoordinationTransport.Reply cancellationCall(Supplier<BookingCoordinationTransport.Reply> send,
+            Predicate<BookingCoordinationTransport.Reply> valid) {
+        try {
+            return circuit.executeSupplier(() -> {
+                var reply = send.get();
+                if (reply.failure() == BookingCoordinationTransport.Failure.BUDGET_EXHAUSTED) {
+                    throw new Ignored();
+                }
+                if (reply.failure() != null || reply.status() >= 500) {
+                    throw new InvalidRemote();
+                }
+                if (reply.status() == 401 || reply.status() == 403) {
+                    var body = json.readTree(reply.body());
+                    String code = reply.status() == 401 ? "SYS_AUTHENTICATION_REQUIRED" : "SYS_ACCESS_DENIED";
+                    if (matches(body.path("status"), reply.status()) && code.equals(body.path("code").asString())) {
+                        throw new Ignored();
+                    }
+                    throw new InvalidRemote();
+                }
+                if (!valid.test(reply)) {
+                    throw new InvalidRemote();
+                }
+                return reply;
+            });
+        } catch (CallNotPermittedException | Ignored | InvalidRemote unavailable) {
+            return new BookingCoordinationTransport.Reply(0, "", BookingCoordinationTransport.Failure.INVALID_RESPONSE);
+        }
     }
 
     private Outcome call(Identity identity, boolean post, Supplier<BookingCoordinationTransport.Reply> send) {
