@@ -23,6 +23,9 @@ server:
   port: 8082
 
 cms:
+  cancel:
+    ingress:
+      enabled: true
   create:
     ingress:
       enabled: true
