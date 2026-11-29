@@ -510,3 +510,5 @@ The owner approved pagination default 20/max 100, room limits 26 rows/30 columns
 **FIX-DEC15 (Owner approved).** APID-452 / CS07: initial DRAFT-to-PUBLISHED preserves scheduleVersion; repeated PUBLISHED with idle guard is a no-op preserving version and timestamps. Actual schedule edits retain approved versioning. C01 exposes the current authoritative version.
 
 FIX-DEC16 owner approved the CREATE-only absent-operation abort under TC-CO/BK13/CS09/CS12/WRK03. Exact protocol in 07B. Runtime gates and POST CREATE activation remain pending. UPDATE/CANCEL restrictions retained.
+
+Owner disposition 2026-11-29: BLK-C01 closed for CREATE-only under FIX-DEC16 at b267ae0. UPDATE/CANCEL restrictions and POST CREATE activation gate remain in force.

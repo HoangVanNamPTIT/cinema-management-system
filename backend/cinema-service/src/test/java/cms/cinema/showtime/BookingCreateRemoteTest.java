@@ -37,7 +37,7 @@ class BookingCreateRemoteTest {
     }
 
     @Test
-    void ignoresAuthenticationButOpensOnWrongFence() {
+    void ignoresAuthenticationOpensOnWrongFenceThenRecovers() throws InterruptedException {
         var transport = mock(BookingCoordinationTransport.class);
         var remote = new BookingCreateRemote(transport, JsonMapper.builder().build());
         var identity = new BookingCreateRemote.Identity(UUID.randomUUID(), 1, 7, 2);
@@ -62,5 +62,16 @@ class BookingCreateRemoteTest {
         }
         assertNull(remote.query(origin, identity, BookingCoordinationTransport.workflowDeadline()).state());
         verify(transport, times(10)).query(any(), any(), any(), anyLong());
+        Thread.sleep(10_100);
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(
+                new BookingCoordinationTransport.Reply(200, body, null));
+        for (int i = 0; i < 3; i++) {
+            assertEquals("COMPLETED", remote.query(origin, identity, BookingCoordinationTransport.workflowDeadline()).state());
+        }
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(
+                new BookingCoordinationTransport.Reply(503, "", null));
+        assertNull(remote.query(origin, identity, BookingCoordinationTransport.workflowDeadline()).state());
+        assertNull(remote.query(origin, identity, BookingCoordinationTransport.workflowDeadline()).state());
+        verify(transport, times(15)).query(any(), any(), any(), anyLong());
     }
 }

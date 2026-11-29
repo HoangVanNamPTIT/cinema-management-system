@@ -18,13 +18,13 @@ import org.apache.hc.core5.util.Timeout;
 import org.springframework.stereotype.Component;
 
 @Component
-public class PaymentTransport {
+public class PaymentTransport implements AutoCloseable {
     private static final String PATH = "/internal/v1/payment-transactions";
     private final CloseableHttpClient client;
     private final DirectionalServiceCredentials credentials;
     private final java.util.concurrent.ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
 
-    PaymentTransport(CloseableHttpClient client, DirectionalServiceCredentials credentials) {
+    public PaymentTransport(CloseableHttpClient client, DirectionalServiceCredentials credentials) {
         this.client = client;
         this.credentials = credentials;
     }
@@ -109,6 +109,11 @@ public class PaymentTransport {
     @PreDestroy
     void stop() {
         calls.shutdownNow();
+    }
+
+    @Override
+    public void close() {
+        stop();
     }
 
     public enum Failure { BUDGET_EXHAUSTED, TIMEOUT, CONNECTION_ERROR, INVALID_RESPONSE }
