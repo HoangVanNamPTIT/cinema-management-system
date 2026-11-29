@@ -15,6 +15,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.TransactionException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -52,10 +53,31 @@ class PersonalBookingReads {
     }
 
     @GetMapping("/api/v1/booking-orders")
-    ResponseEntity<Page> list(@AuthenticationPrincipal Jwt jwt, HttpServletRequest request,
+    ResponseEntity<Page<Summary>> list(@AuthenticationPrincipal Jwt jwt, HttpServletRequest request,
             @RequestParam(name = "page", required = false) String pageValue,
             @RequestParam(name = "size", required = false) String sizeValue,
             @RequestParam(name = "sort", defaultValue = "createdAt,desc") String sort) {
+        return response(readPage(pageValue, sizeValue, sort, owner(jwt), (row, index) -> summary(row)), request);
+    }
+
+    @GetMapping("/api/v1/admin/booking-orders")
+    ResponseEntity<Page<AdminSummary>> adminList(HttpServletRequest request,
+            @RequestParam(name = "page", required = false) String pageValue,
+            @RequestParam(name = "size", required = false) String sizeValue,
+            @RequestParam(name = "sort", defaultValue = "createdAt,desc") String sort,
+            @RequestParam(name = "status", required = false) String status) {
+        if (status != null) {
+            throw rejected(400, "SYS_VALIDATION_FAILED");
+        }
+        return response(readPage(pageValue, sizeValue, sort, null, (row, index) -> {
+            var order = summary(row);
+            return new AdminSummary(order.id(), order.showtimeId(), order.status(), order.movieTitle(),
+                    order.roomName(), order.showtimeStart(), order.seatCount(), order.totalAmount(), order.createdAt(),
+                    order.expiresAt(), row.getLong("user_id"));
+        }), request);
+    }
+
+    private <T> Page<T> readPage(String pageValue, String sizeValue, String sort, Long owner, RowMapper<T> mapper) {
         long page = number(pageValue, 0);
         long size = number(sizeValue, 20);
         if (page < 0 || size < 1 || size > 100) {
@@ -66,47 +88,70 @@ class PersonalBookingReads {
             case "createdAt,desc" -> "created_at DESC, id DESC";
             default -> throw rejected(400, "SYS_VALIDATION_FAILED");
         };
-        long owner = owner(jwt);
         // A count row preserves the totals even when the requested page is empty.
-        var rows = jdbc.query("""
-                WITH matching AS (SELECT * FROM booking_orders WHERE user_id=?),
+        return jdbc.query("""
+                WITH matching AS (SELECT * FROM booking_orders WHERE ? IS NULL OR user_id=?),
                 selected AS (SELECT * FROM matching ORDER BY %s LIMIT ? OFFSET ?)
                 SELECT selected.*, totals.total FROM (SELECT COUNT(*) AS total FROM matching) totals
                 LEFT JOIN selected ON TRUE ORDER BY %s
                 """.formatted(order, order), (ResultSet result) -> {
                     result.next();
                     long total = result.getLong("total");
-                    var items = new ArrayList<Summary>();
+                    var items = new ArrayList<T>();
                     do {
                         if (result.getObject("id") != null) {
-                            items.add(summary(result));
+                            items.add(mapper.mapRow(result, items.size()));
                         }
                     } while (result.next());
-                    return new Page(items, page, size, total, Math.ceilDiv(total, size));
-                }, owner, size, page > Long.MAX_VALUE / size ? Long.MAX_VALUE : page * size);
-        return response(rows, request);
+                    return new Page<>(items, page, size, total, Math.ceilDiv(total, size));
+                }, owner, owner, size, page > Long.MAX_VALUE / size ? Long.MAX_VALUE : page * size);
     }
 
     @GetMapping("/api/v1/booking-orders/{orderId}")
     ResponseEntity<Detail> detail(@PathVariable("orderId") long id, @AuthenticationPrincipal Jwt jwt,
             HttpServletRequest request) {
+        return response(readDetail(id, owner(jwt)).detail(), request);
+    }
+
+    @GetMapping("/api/v1/admin/booking-orders/{orderId}")
+    ResponseEntity<AdminDetail> adminDetail(@PathVariable("orderId") long id, HttpServletRequest request) {
+        var record = readDetail(id, null);
+        var value = record.detail();
+        if ("CONFIRMED".equals(value.status()) && record.ticket() == null) {
+            throw rejected(500, "SYS_INTERNAL_ERROR");
+        }
+        return response(new AdminDetail(value.id(), value.showtimeId(), value.status(), value.movieTitle(),
+                value.roomName(), value.showtimeStart(), value.seatCount(), value.totalAmount(), value.createdAt(),
+                value.expiresAt(), value.showtimeEnd(), value.seats(), value.unitPrice(), value.confirmedAt(),
+                value.cancelledAt(), value.expiredAt(), value.cancellationReason(), value.latestPaymentAttempt(),
+                record.userId(), record.ticket()), request);
+    }
+
+    private OrderDetail readDetail(long id, Long owner) {
         requireId(id);
-        var detail = jdbc.query("""
+        return jdbc.query("""
                 SELECT o.*, i.showtime_seat_id, i.seat_code, a.id AS attempt_id, a.status AS attempt_status,
-                       a.payment_transaction_id, a.accepted_at, a.resolved_at
+                       a.payment_transaction_id, a.accepted_at, a.resolved_at,
+                       t.ticket_code, t.issued_at, c.control_state
                 FROM booking_orders o
                 LEFT JOIN booking_items i ON i.order_id=o.id
+                LEFT JOIN tickets t ON t.order_id=o.id
+                LEFT JOIN showtime_booking_controls c ON c.showtime_id=o.showtime_id
                 LEFT JOIN payment_attempts a ON a.id=(
                    SELECT candidate.id FROM payment_attempts candidate WHERE candidate.order_id=o.id
                    ORDER BY (candidate.reserved_order_key IS NOT NULL) DESC, candidate.accepted_at DESC, candidate.id DESC
                    LIMIT 1
                 )
-                WHERE o.id=? AND o.user_id=? ORDER BY i.`row_number`, i.column_number
+                WHERE o.id=? AND (? IS NULL OR o.user_id=?) ORDER BY i.`row_number`, i.column_number
                 """, (ResultSet row) -> {
                     if (!row.next()) {
                         throw rejected(404, "BK_ORDER_NOT_FOUND");
                     }
                     var summary = summary(row);
+                    long userId = row.getLong("user_id");
+                    String ticketCode = row.getString("ticket_code");
+                    var issuedAt = time(row, "issued_at");
+                    boolean valid = validTicket(summary.status(), row.getString("control_state"));
                     var attempt = row.getString("attempt_id") == null ? null
                             : new Attempt(row.getString("attempt_id"), row.getString("attempt_status"),
                                     row.getString("payment_transaction_id"), time(row, "accepted_at"), time(row, "resolved_at"));
@@ -122,9 +167,11 @@ class PersonalBookingReads {
                         }
                     } while (row.next());
                     requireSeats(seats.size(), summary.seatCount());
-                    return value;
-                }, id, owner(jwt));
-        return response(detail, request);
+                    var ticket = ticketCode == null ? null : new Ticket(ticketCode, id, summary.movieTitle(),
+                            summary.roomName(), summary.showtimeStart(), seats.stream().map(Seat::seatCode).toList(),
+                            summary.totalAmount(), issuedAt, valid);
+                    return new OrderDetail(value, userId, ticket);
+                }, id, owner, owner);
     }
 
     @GetMapping("/api/v1/booking-orders/{orderId}/ticket")
@@ -150,7 +197,7 @@ class PersonalBookingReads {
                     var seats = new ArrayList<String>();
                     var value = new Ticket(code, id, row.getString("movie_title"), row.getString("room_name"),
                             time(row,"showtime_start"), seats, row.getLong("total_amount"), time(row,"issued_at"),
-                            confirmed && ("OPEN".equals(control) || "MUTATION_BLOCKED".equals(control)));
+                            validTicket(row.getString("status"), control));
                     int expected = row.getInt("seat_count");
                     do {
                         if (row.getString("seat_code") != null) {
@@ -165,6 +212,10 @@ class PersonalBookingReads {
 
     private static long owner(Jwt jwt) {
         return Long.parseLong(jwt.getSubject());
+    }
+
+    private static boolean validTicket(String orderStatus, String control) {
+        return "CONFIRMED".equals(orderStatus) && ("OPEN".equals(control) || "MUTATION_BLOCKED".equals(control));
     }
 
     private static void requireSeats(int actual, int expected) {
@@ -234,13 +285,22 @@ class PersonalBookingReads {
 
     record Summary(long id, long showtimeId, String status, String movieTitle, String roomName, Instant showtimeStart,
                    int seatCount, long totalAmount, Instant createdAt, Instant expiresAt) {}
-    record Page(List<Summary> content, long page, long size, long totalElements, long totalPages) {}
+    record AdminSummary(long id, long showtimeId, String status, String movieTitle, String roomName,
+                        Instant showtimeStart, int seatCount, long totalAmount, Instant createdAt, Instant expiresAt,
+                        long userId) {}
+    record Page<T>(List<T> content, long page, long size, long totalElements, long totalPages) {}
     record Seat(long showtimeSeatId, String seatCode) {}
     record Attempt(String id, String status, String paymentTransactionId, Instant acceptedAt, Instant resolvedAt) {}
     record Detail(long id, long showtimeId, String status, String movieTitle, String roomName, Instant showtimeStart,
                   int seatCount, long totalAmount, Instant createdAt, Instant expiresAt, Instant showtimeEnd,
                   List<Seat> seats, long unitPrice, Instant confirmedAt, Instant cancelledAt, Instant expiredAt,
                   String cancellationReason, Attempt latestPaymentAttempt) {}
+    record AdminDetail(long id, long showtimeId, String status, String movieTitle, String roomName,
+                       Instant showtimeStart, int seatCount, long totalAmount, Instant createdAt, Instant expiresAt,
+                       Instant showtimeEnd, List<Seat> seats, long unitPrice, Instant confirmedAt, Instant cancelledAt,
+                       Instant expiredAt, String cancellationReason, Attempt latestPaymentAttempt, long userId,
+                       Ticket ticket) {}
+    private record OrderDetail(Detail detail, long userId, Ticket ticket) {}
     record Ticket(String ticketCode, long orderId, String movieTitle, String roomName, Instant showtimeStart,
                   List<String> seatCodes, long totalAmount, Instant issuedAt, boolean valid) {}
     record CancelledOrder(long id, long showtimeId, String status, String movieTitle, String roomName,

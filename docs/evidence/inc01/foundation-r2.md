@@ -313,3 +313,9 @@ Owner approved CREATE activation at runtime base 4037a1e. Readiness evidence com
 | Targeted regressions | Booking/Cinema Maven package, four selected breaker, transport and mapping test classes. Expect zero failures, errors or skips. | PASS. Seven tests, both packages built, 33.714 s at 19:09 ICT. `.tmp/inc01/fix12-14/create-activation-package.log`. |
 
 Prior DD01 rollback and recovery checks retained. Deployment verification used local application processes and disposable schemas. Human effort and total automated elapsed time Unknown. PR #2 remains draft.
+
+### BKG-IP11 ADMIN reads — 2026-11-29 ICT
+
+Base 2bd797b, INC01 r2, controlled baseline 8d58b51. API-BK-ADM-01 core and API-BK-ADM-02 use the existing Booking-owned queries, with an exact service ADMIN boundary. Owner projection, payment attempt, and embedded ticket are read from one consistent local snapshot. Optional FR-BS-17 filter remains deferred and is rejected with a validation problem when supplied.
+
+PASS at 19:14 ICT. PowerShell `.tmp/inc01/probe-booking-admin-detail.ps1` against packaged Booking and Payment, signed HTTP and disposable MySQL 8.4. Verified cross-owner ADMIN list/detail, user ID, latest SUCCESS, ticket validity, confirmed missing ticket 500, 401/403/404, pagination defaults, empty extreme page, size and sort limits, and excluded filter. Verified personal ownership, history and ticket reads and payment response-loss recovery. Results `.tmp/inc01/fix12-14/booking-admin-{detail,list}-results.txt`. Four targeted Booking tests and package passed at 19:13, `booking-admin-reads-package.log`. Human effort and total automated elapsed time Unknown.

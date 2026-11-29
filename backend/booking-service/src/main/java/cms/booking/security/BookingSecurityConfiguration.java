@@ -46,6 +46,8 @@ class BookingSecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/showtimes/{showtimeId}/seats",
                                 "/api/v1/booking-orders", "/api/v1/booking-orders/{orderId}",
                                 "/api/v1/booking-orders/{orderId}/ticket").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/booking-orders",
+                                "/api/v1/admin/booking-orders/{orderId}").hasRole("ADMIN")
                         .anyRequest().denyAll();
                 })
                 .oauth2ResourceServer(resource -> resource.bearerTokenResolver(BookingSecurityConfiguration::bearerToken)
