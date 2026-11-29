@@ -78,3 +78,7 @@ FIX-DEC18 (owner approved). API-CS-INT-02 successful submit includes admissionDi
 **FIX-DEC19 (owner approved 2026-11-29).** API-CS-PUB-01 and API-CS-ADM-04 title keyword is limited to 100 Unicode code points after trimming. Blank means no filter. Match a literal case-insensitive and accent-insensitive substring. This resolves the pending keyword limit and matching semantics only.
 
 **FIX-DEC20 (owner approved 2026-11-29).** Movie duration on create and update is an integer from 1 through 600 minutes inclusive. This resolves the duration limit retained by FIX-DEC05 and supersedes the affected request bounds in the Cinema contract snapshot. DBD-140 remains applicable.
+
+**FIX-DEC21 (owner approved 2026-11-29).** CS03 locks the target genre before checking references or mutating. Movie writes retain movie-before-genre ordering. No movie lock follows a genre lock. Assignment and removal serialize on the same genre rows. Reject deletion of referenced genres.
+
+**FIX-DEC22 (owner approved 2026-11-29).** CS05 rename-only locks the room and changes only name and updated_at. A no-op preserves the timestamp. Seat IDs, dimensions and history are preserved, and existing conflict contracts apply. Layout regeneration remains outside this approval.

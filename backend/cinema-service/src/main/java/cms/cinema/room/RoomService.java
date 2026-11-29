@@ -3,10 +3,14 @@ package cms.cinema.room;
 import cms.cinema.web.CinemaInput;
 import cms.cinema.web.CinemaRequestException;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,10 +19,49 @@ import org.springframework.transaction.annotation.Transactional;
 class RoomService {
     private final RoomRepository rooms;
     private final PhysicalSeatRepository seats;
+    private final JdbcTemplate jdbc;
 
-    RoomService(RoomRepository rooms, PhysicalSeatRepository seats) {
+    RoomService(RoomRepository rooms, PhysicalSeatRepository seats, JdbcTemplate jdbc) {
         this.rooms = rooms;
         this.seats = seats;
+        this.jdbc = jdbc;
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    Room rename(long id, String name, int rows, int columns) {
+        if (rows * columns > 500) {
+            throw CinemaInput.invalid();
+        }
+        var locked = jdbc.query("""
+                SELECT name,row_count,column_count,has_showtime_history,created_at,updated_at
+                FROM screening_rooms WHERE id=? FOR UPDATE
+                """, (row, index) -> new LockedRoom(new Room(id, row.getString(1), row.getInt(2), row.getInt(3),
+                        row.getInt(2) * row.getInt(3), row.getObject(5, LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                        row.getObject(6, LocalDateTime.class).toInstant(ZoneOffset.UTC)), row.getBoolean(4)), id)
+                .stream().findFirst().orElseThrow(() -> new CinemaRequestException(404, "CS_ROOM_NOT_FOUND"));
+        var room = locked.room();
+        if (!locked.history() && Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM showtimes WHERE room_id=?)", Boolean.class, id))) {
+            throw new CinemaRequestException(500, "SYS_INTERNAL_ERROR");
+        }
+        if (room.rowCount() != rows || room.columnCount() != columns) {
+            if (locked.history()) {
+                throw new CinemaRequestException(409, "CS_ROOM_LAYOUT_CHANGE_BLOCKED");
+            }
+            // This operation is limited to renaming rooms without regenerating their layouts.
+            throw CinemaInput.invalid();
+        }
+        if (room.name().equals(name)) {
+            return room;
+        }
+        var now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        try {
+            jdbc.update("UPDATE screening_rooms SET name=?,updated_at=? WHERE id=?",
+                    name, LocalDateTime.ofInstant(now, ZoneOffset.UTC), id);
+        } catch (DuplicateKeyException duplicate) {
+            throw new CinemaRequestException(409, "CS_ROOM_NAME_ALREADY_EXISTS");
+        }
+        return new Room(id, name, rows, columns, room.totalSeats(), room.createdAt(), now);
     }
 
     @Transactional
@@ -87,6 +130,7 @@ class RoomService {
 
     record Room(long id, String name, int rowCount, int columnCount, int totalSeats,
                 Instant createdAt, Instant updatedAt) {}
+    private record LockedRoom(Room room, boolean history) {}
     record Seat(long id, long roomId, int rowNumber, int columnNumber, String seatCode) {}
     record Layout(long roomId, String roomName, int rowCount, int columnCount, int totalSeats, List<Seat> seats) {}
 }
