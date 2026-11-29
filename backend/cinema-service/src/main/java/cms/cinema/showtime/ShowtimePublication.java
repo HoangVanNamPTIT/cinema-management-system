@@ -54,20 +54,9 @@ class ShowtimePublication {
         if (startDay.isBefore(movie.release())) {
             throw new CinemaRequestException(422,"CS_SHOWTIME_BEFORE_RELEASE_DATE");
         }
-        var seats = jdbc.query("""
-                SELECT `row_number`,column_number,seat_code FROM physical_seats WHERE room_id=?
-                ORDER BY `row_number`,column_number
-                """,(row,index) -> new Seat(row.getInt(1),row.getInt(2),row.getString(3)),key.room());
-        if (!room.history() || seats.size() != room.rows()*room.columns()
+        if (!room.history() || !layoutMatches(jdbc, key.room(), room.rows(), room.columns())
                 || !show.end().equals(show.start().plusMinutes(movie.duration()))) {
             throw inconsistent();
-        }
-        for (int index=0; index<seats.size(); index++) {
-            int row = index / room.columns() + 1;
-            int column = index % room.columns() + 1;
-            if (!seats.get(index).equals(new Seat(row,column,Character.toString('A'+row-1)+column))) {
-                throw inconsistent();
-            }
         }
         if (Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM showtimes WHERE room_id=? AND id<>?
@@ -81,6 +70,24 @@ class ShowtimePublication {
         }
         jdbc.update("UPDATE showtimes SET status='PUBLISHED',published_at=?,updated_at=? WHERE id=?",now,now,id);
         return view(id);
+    }
+
+    static boolean layoutMatches(JdbcTemplate jdbc, long room, int rows, int columns) {
+        var seats = jdbc.query("""
+                SELECT `row_number`,column_number,seat_code FROM physical_seats WHERE room_id=?
+                ORDER BY `row_number`,column_number
+                """, (row, index) -> new Seat(row.getInt(1), row.getInt(2), row.getString(3)), room);
+        if (seats.size() != rows * columns) {
+            return false;
+        }
+        for (int index = 0; index < seats.size(); index++) {
+            int row = index / columns + 1;
+            int column = index % columns + 1;
+            if (!seats.get(index).equals(new Seat(row, column, Character.toString('A' + row - 1) + column))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private AdminShowtimeQuery.Item view(long id) {
