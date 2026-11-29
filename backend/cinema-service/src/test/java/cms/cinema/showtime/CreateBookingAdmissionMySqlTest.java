@@ -73,8 +73,10 @@ class CreateBookingAdmissionMySqlTest {
         assertEquals(committed.fence(), replay.fence());
         assertEquals(JsonMapper.builder().build().readTree(committed.context()),
                 JsonMapper.builder().build().readTree(replay.context()));
-        assertThrows(CinemaRequestException.class, () -> tx.execute(
-                scope -> reconnected.admit(operation, 1, 7, 12, List.of(21L, 22L))));
+        assertEquals("CS_SHOWTIME_NOT_FOUND", assertThrows(CinemaRequestException.class, () -> tx.execute(
+                scope -> reconnected.admit(operation, 1, 7, 12, List.of(21L, 22L)))).getMessage());
+        assertEquals("CS_COORDINATION_CONTEXT_MISMATCH", assertThrows(CinemaRequestException.class, () -> tx.execute(
+                scope -> reconnected.admit(operation, 1, 7, 11, List.of(21L)))).getMessage());
         assertThrows(CinemaRequestException.class, () -> tx.execute(
                 scope -> reconnected.admit(UUID.randomUUID(), 1, 7, 11, List.of(21L, 22L))));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM coordination_operations", Integer.class));

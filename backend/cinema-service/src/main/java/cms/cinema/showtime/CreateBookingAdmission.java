@@ -31,6 +31,13 @@ class CreateBookingAdmission {
             throw new CinemaRequestException(400, "SYS_VALIDATION_FAILED");
         }
         var seats = requestedSeats.stream().sorted().toList();
+        var prior = lookup(operation);
+        if (prior != null) {
+            requireContext(prior, showtime, version, user, seats);
+            if (prior.terminalResult() != null) {
+                return prior;
+            }
+        }
         var located = jdbc.queryForList("SELECT movie_id FROM showtimes WHERE id=?", Long.class, showtime);
         if (located.isEmpty()) {
             throw new CinemaRequestException(404, "CS_SHOWTIME_NOT_FOUND");
@@ -45,21 +52,9 @@ class CreateBookingAdmission {
                 """, (row, index) -> new Schedule(row.getLong(1), row.getLong(2),
                 row.getObject(3, LocalDateTime.class), row.getObject(4, LocalDateTime.class), row.getLong(5),
                 row.getString(6), row.getLong(7), row.getString(8), row.getLong(9), row.getString(10)), showtime);
-        var existing = jdbc.query("""
-                SELECT showtime_id,operation_type,owner_service,schedule_version,fencing_token,operation_state,
-                       operation_context,terminal_result
-                FROM coordination_operations WHERE id=?
-                """, (row, index) -> new Admission(operation, row.getLong(1), row.getString(2), row.getString(3),
-                row.getLong(4), row.getLong(5), row.getString(6), row.getString(7), row.getString(8), false), operation.toString());
-        if (!existing.isEmpty()) {
-            var prior = existing.getFirst();
-            var business = json.readTree(prior.context()).path("businessContext");
-            if (prior.showtime() != showtime || !"CREATE_BOOKING".equals(prior.type())
-                    || !"BOOKING".equals(prior.owner()) || prior.version() != version
-                    || business.path("userId").asLong() != user
-                    || !sameSeats(business.path("showtimeSeatIds"), seats)) {
-                throw new CinemaRequestException(409, "CS_COORDINATION_CONTEXT_MISMATCH");
-            }
+        prior = lookup(operation);
+        if (prior != null) {
+            requireContext(prior, showtime, version, user, seats);
             if ("IN_PROGRESS".equals(prior.state())
                     && (!"BOOKING_IN_PROGRESS".equals(schedule.guard()) || prior.fence() != schedule.fence()
                         || !operation.toString().equals(schedule.active()))) {
@@ -104,6 +99,34 @@ class CreateBookingAdmission {
             throw inconsistent();
         }
         return new Admission(operation, showtime, "CREATE_BOOKING", "BOOKING", version, fence, "IN_PROGRESS", context, null, true);
+    }
+
+    private Admission lookup(UUID operation) {
+        return jdbc.query("""
+                SELECT showtime_id,operation_type,owner_service,schedule_version,fencing_token,operation_state,
+                       operation_context,terminal_result
+                FROM coordination_operations WHERE id=?
+                """, (row, index) -> new Admission(operation, row.getLong(1), row.getString(2), row.getString(3),
+                row.getLong(4), row.getLong(5), row.getString(6), row.getString(7), row.getString(8), false),
+                operation.toString()).stream().findFirst().orElse(null);
+    }
+
+    private void requireContext(Admission prior, long showtime, long version, long user, List<Long> seats) {
+        if (!"CREATE_BOOKING".equals(prior.type()) || !"BOOKING".equals(prior.owner())) {
+            throw new CinemaRequestException(409, "CS_COORDINATION_CONTEXT_MISMATCH");
+        }
+        var business = json.readTree(prior.context()).path("businessContext");
+        var storedOwner = business.path("userId");
+        if (!storedOwner.isIntegralNumber() || !storedOwner.canConvertToLong() || storedOwner.asLong() < 1) {
+            throw inconsistent();
+        }
+        if (storedOwner.asLong() != user) {
+            throw new CinemaRequestException(404, "CS_SHOWTIME_NOT_FOUND");
+        }
+        if (prior.showtime() != showtime || prior.version() != version
+                || !sameSeats(business.path("showtimeSeatIds"), seats)) {
+            throw new CinemaRequestException(409, "CS_COORDINATION_CONTEXT_MISMATCH");
+        }
     }
 
     private static CinemaRequestException inconsistent() {

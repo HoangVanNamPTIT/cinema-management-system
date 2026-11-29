@@ -7116,7 +7116,7 @@ paths:
       x-api-id: API-CS-INT-02
       operationId: submitBookingOperation
       summary: submitBookingOperation
-      description: 'API-AM-01/02; existing operation first; same immutable context; durable REJECTED/ABORTED HTTP 200; guard
+      description: 'API-AM-01/02; existing operation first; FIX-DEC17 different owner returns CS_SHOWTIME_NOT_FOUND without owner details; same owner requires immutable context; durable REJECTED/ABORTED HTTP 200; guard
         busy no tombstone; D38 BK-02 conditional; no locks over HTTP. Preserve approved baseline and outstanding blockers;
         see 6.5.md.
 

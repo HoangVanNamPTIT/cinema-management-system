@@ -170,7 +170,7 @@ paths:
     post:
       x-api-id: API-BK-AUTH-02
       operationId: createBookingOrder
-      description: 'Owner; UUID key equals operation ID; existing first; 201 committed, 200 replay current order, 202 durable
+      description: 'Owner; UUID key equals operation ID; existing first; FIX-DEC17 foreign owner concealed with BK_SHOWTIME_NOT_FOUND; same-owner context mismatch remains CS_COORDINATION_CONTEXT_MISMATCH; 201 committed, 200 replay current order, 202 durable
         pending; strict BK02 decision time under lock before start minus 300 seconds (CUT-DEC01–06); no hold reset.
 
 

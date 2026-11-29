@@ -512,3 +512,5 @@ The owner approved pagination default 20/max 100, room limits 26 rows/30 columns
 FIX-DEC16 owner approved the CREATE-only absent-operation abort under TC-CO/BK13/CS09/CS12/WRK03. Exact protocol in 07B. Runtime gates and POST CREATE activation remain pending. UPDATE/CANCEL restrictions retained.
 
 Owner disposition 2026-11-29: BLK-C01 closed for CREATE-only under FIX-DEC16 at b267ae0. UPDATE/CANCEL restrictions and POST CREATE activation gate remain in force.
+
+FIX-DEC17 (owner approved 2026-11-29). API-CS-INT-02 checks the persisted CREATE owner before immutable context comparison and replay. A different owner receives CS_SHOWTIME_NOT_FOUND 404, mapped by Booking to BK_SHOWTIME_NOT_FOUND 404, with no owner details. Same-owner context mismatch remains CS_COORDINATION_CONTEXT_MISMATCH 409. The concealment response is not evidence of operation absence and cannot trigger abort. Existing fences, terminal replay and recovery remain in force.
