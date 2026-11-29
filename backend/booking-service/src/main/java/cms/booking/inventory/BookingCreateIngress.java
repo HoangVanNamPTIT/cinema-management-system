@@ -1,5 +1,7 @@
 package cms.booking.inventory;
 
+import org.springframework.transaction.TransactionException;
+import org.springframework.dao.DataAccessException;
 import cms.booking.payment.PaymentTransport;
 import cms.booking.security.BookingHttpProblems;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -31,17 +33,19 @@ class BookingCreateIngress {
     private final PaymentTransport transport;
     private final BookingInventoryController inventory;
     private final CreateOrderProjection orders;
+    private final CreateDatabaseDeadline database;
     private final BookingHttpProblems problems;
     private final JsonMapper json;
     private final URI cinema;
     private final CinemaCircuit breaker;
 
-    BookingCreateIngress(PaymentTransport transport, BookingInventoryController inventory, CreateOrderProjection orders,
+    BookingCreateIngress(PaymentTransport transport, BookingInventoryController inventory, CreateOrderProjection orders, CreateDatabaseDeadline database,
             BookingHttpProblems problems, JsonMapper json, CinemaCircuit breaker,
             @Value("${CMS_BOOKING_CINEMA_URL}") URI cinema) {
         this.transport = transport;
         this.inventory = inventory;
         this.orders = orders;
+        this.database = database;
         this.problems = problems;
         this.json = json;
         this.cinema = cinema;
@@ -116,7 +120,7 @@ class BookingCreateIngress {
             return ResponseEntity.status(202).header("X-Correlation-ID", correlation)
                     .body(new Accepted(operation, "PROCESSING"));
         }
-        var projection = orders.current(owner, mapping.orderId(), operation);
+        var projection = database.execute(deadline, () -> orders.current(owner, mapping.orderId(), operation));
         if (projection.isEmpty()) {
             return problem(request, response, 503, "SYS_OPERATION_OUTCOME_UNKNOWN");
         }
@@ -223,6 +227,12 @@ class BookingCreateIngress {
 
     @ExceptionHandler({CinemaCircuit.Ignored.class, CallNotPermittedException.class})
     void outcomeUnknown(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        problems.write(request, response, 503, "SYS_OPERATION_OUTCOME_UNKNOWN");
+    }
+
+    @ExceptionHandler({DataAccessException.class,
+            TransactionException.class})
+    void databaseFailure(HttpServletRequest request, HttpServletResponse response) throws IOException {
         problems.write(request, response, 503, "SYS_OPERATION_OUTCOME_UNKNOWN");
     }
 

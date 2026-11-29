@@ -1,5 +1,7 @@
 package cms.cinema.showtime;
 
+import org.springframework.transaction.TransactionException;
+import org.springframework.dao.DataAccessException;
 import cms.cinema.security.CinemaHttpProblems;
 import cms.cinema.security.CinemaInternalSecurity;
 import cms.cinema.web.CinemaRequestException;
@@ -59,8 +61,13 @@ class CinemaCreateSubmit {
             throw new CinemaRequestException(503, "SYS_DEPENDENCY_UNAVAILABLE");
         }
         String correlation = problems.correlationId(request);
-        var submission = dispatch.submit(origin, operation, showtime, version, owner, seats,
-                UUID.fromString(correlation), deadline);
+        CreateBookingDispatch.Submission submission;
+        try {
+            submission = dispatch.submit(origin, operation, showtime, version, owner, seats,
+                    UUID.fromString(correlation), deadline);
+        } catch (DataAccessException | TransactionException failure) {
+            throw new CinemaRequestException(503, "SYS_OPERATION_OUTCOME_UNKNOWN");
+        }
         if (submission.uncertain()) {
             throw new CinemaRequestException(503, "SYS_OPERATION_OUTCOME_UNKNOWN");
         }

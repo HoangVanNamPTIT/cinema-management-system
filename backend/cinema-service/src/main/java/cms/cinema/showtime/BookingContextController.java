@@ -1,5 +1,10 @@
 package cms.cinema.showtime;
 
+import java.io.IOException;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.transaction.TransactionException;
+import org.springframework.dao.DataAccessException;
 import cms.cinema.security.CinemaHttpProblems;
 import cms.cinema.security.CinemaInternalSecurity;
 import cms.cinema.web.CinemaInput;
@@ -19,10 +24,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 @Controller
 class BookingContextController {
     private final JdbcTemplate jdbc;
+    private final CreateDatabaseDeadline database;
     private final CinemaHttpProblems problems;
 
-    BookingContextController(JdbcTemplate jdbc, CinemaHttpProblems problems) {
+    BookingContextController(JdbcTemplate jdbc, CreateDatabaseDeadline database, CinemaHttpProblems problems) {
         this.jdbc = jdbc;
+        this.database = database;
         this.problems = problems;
     }
 
@@ -33,7 +40,7 @@ class BookingContextController {
                 || deadline - System.nanoTime() <= 0) {
             throw new CinemaRequestException(503, "SYS_DEPENDENCY_UNAVAILABLE");
         }
-        Context context = jdbc.query("""
+        Context context = database.execute(deadline, () -> jdbc.query("""
                 SELECT s.*, m.title, m.is_visible, r.name AS room_name, r.row_count, r.column_count,
                        r.has_showtime_history, p.id AS physical_id, p.`row_number`, p.column_number, p.seat_code,
                        UTC_TIMESTAMP(6) AS decision_time
@@ -76,12 +83,19 @@ class BookingContextController {
                         throw invalidLayout();
                     }
                     return result;
-                }, id);
+                }, id));
         return ResponseEntity.ok().header("X-Correlation-ID", problems.correlationId(request)).body(context);
     }
 
     private static CinemaRequestException invalidLayout() {
         return new CinemaRequestException(500, "CS_ROOM_LAYOUT_INCONSISTENT");
+    }
+
+    @ExceptionHandler({DataAccessException.class,
+            TransactionException.class})
+    void unavailable(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        problems.write(request, response, 503, "SYS_DEPENDENCY_UNAVAILABLE");
     }
 
     record Seat(long physicalSeatId, int rowNumber, int columnNumber, String seatCode) {}

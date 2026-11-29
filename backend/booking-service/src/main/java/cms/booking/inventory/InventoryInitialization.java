@@ -5,8 +5,6 @@ import java.util.HashSet;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class InventoryInitialization {
@@ -16,7 +14,6 @@ class InventoryInitialization {
         this.jdbc = jdbc;
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     void initialize(Snapshot snapshot) {
         validate(snapshot);
         var controls = lock(snapshot.showtimeId());

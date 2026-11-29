@@ -12,13 +12,15 @@ import org.springframework.scheduling.annotation.Scheduled;
 @EnableScheduling
 class CreateBookingRecovery {
     private final JdbcTemplate jdbc;
+    private final CreateDatabaseDeadline database;
     private final BookingCreateRemote remote;
     private final CreateBookingCompletion completion;
     private final String origin;
 
-    CreateBookingRecovery(JdbcTemplate jdbc, BookingCreateRemote remote,
+    CreateBookingRecovery(JdbcTemplate jdbc, CreateDatabaseDeadline database, BookingCreateRemote remote,
             CreateBookingCompletion completion, @Value("${CMS_CINEMA_BOOKING_URL:}") String origin) {
         this.jdbc = jdbc;
+        this.database = database;
         this.remote = remote;
         this.completion = completion;
         this.origin = origin;
@@ -30,7 +32,7 @@ class CreateBookingRecovery {
             return;
         }
         long deadline = BookingCoordinationTransport.workflowDeadline();
-        var pending = jdbc.query("""
+        var pending = database.execute(deadline, () -> jdbc.query("""
                 SELECT o.id,o.showtime_id,o.schedule_version,o.fencing_token
                 FROM coordination_operations o JOIN showtimes s ON s.id=o.showtime_id
                 WHERE o.operation_type='CREATE_BOOKING' AND o.owner_service='BOOKING'
@@ -39,13 +41,16 @@ class CreateBookingRecovery {
                   AND s.fencing_token=o.fencing_token AND s.schedule_version=o.schedule_version
                 ORDER BY o.next_recovery_at,o.id LIMIT 10
                 """, (row, index) -> new Pending(UUID.fromString(row.getString(1)),
-                row.getLong(2), row.getLong(3), row.getLong(4)));
+                row.getLong(2), row.getLong(3), row.getLong(4))));
         for (var item : pending) {
             if (deadline - System.nanoTime() <= 100_000_000) {
                 return;
             }
             if (!observe(item, deadline)) {
-                defer(item);
+                database.execute(deadline, () -> {
+                    defer(item);
+                    return null;
+                });
             }
         }
     }
@@ -54,13 +59,15 @@ class CreateBookingRecovery {
         var identity = new BookingCreateRemote.Identity(item.id(), item.showtime(), item.version(), item.fence());
         var outcome = remote.query(URI.create(origin), identity, deadline);
         if (outcome.absent()) {
-            var business = completion.requestAbort(identity);
+            var business = database.execute(deadline, () -> completion.requestAbort(identity));
             if (business != null) {
                 outcome = remote.abort(URI.create(origin), identity, business, deadline);
             }
         }
-        return completion.complete(item.id(), item.showtime(), item.version(), item.fence(),
-                outcome.state(), outcome.result());
+        var observed = outcome;
+        return CreateBookingCompletion.validResult(observed.state(), observed.result())
+                && database.execute(deadline, () -> completion.complete(item.id(), item.showtime(),
+                        item.version(), item.fence(), observed.state(), observed.result()));
     }
 
     private void defer(Pending item) {

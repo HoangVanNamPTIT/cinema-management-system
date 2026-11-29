@@ -28,11 +28,13 @@ import tools.jackson.databind.json.JsonMapper;
 @RestController
 class BookingCreateExecution {
     private final BookingCreateCutoff booking;
+    private final CreateDatabaseDeadline database;
     private final BookingHttpProblems problems;
     private final JsonMapper json;
 
-    BookingCreateExecution(BookingCreateCutoff booking, BookingHttpProblems problems, JsonMapper json) {
+    BookingCreateExecution(BookingCreateCutoff booking, CreateDatabaseDeadline database, BookingHttpProblems problems, JsonMapper json) {
         this.booking = booking;
+        this.database = database;
         this.problems = problems;
         this.json = json;
     }
@@ -76,9 +78,9 @@ class BookingCreateExecution {
         }
         BookingCreateCutoff.Terminal terminal;
         try {
-            terminal = abort ? booking.abort(command) : booking.allocate(command);
+            terminal = database.execute(deadline, () -> abort ? booking.abort(command) : booking.allocate(command));
         } catch (DuplicateKeyException race) {
-            terminal = booking.reconcileInsertRace(command);
+            terminal = database.execute(deadline, () -> booking.reconcileInsertRace(command));
         }
         return ResponseEntity.ok().header("X-Correlation-ID", problems.correlationId(request)).body(
                 new BookingCoordinationStatus.Status(command.operationId().toString(), command.version(),

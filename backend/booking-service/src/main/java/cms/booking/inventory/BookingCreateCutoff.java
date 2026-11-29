@@ -8,8 +8,6 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -27,22 +25,18 @@ class BookingCreateCutoff {
 
     // Called only with immutable, authenticated Cinema admission evidence. A null result leaves
     // the operation undecided; the caller must not interpret it as accepted or rejected.
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     Terminal rejectIfPastCutoff(Admission command) {
         return decide(command, false, false);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     Terminal allocate(Admission command) {
         return decide(command, true, false);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     Terminal abort(Admission command) {
         return decide(command, false, true);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     Terminal reconcileInsertRace(Admission command) {
         lock(command.showtimeId());
         var terminal = existing(command, context(command));

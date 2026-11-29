@@ -5,8 +5,6 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -20,7 +18,6 @@ class CreateBookingCompletion {
         this.json = json;
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     JsonNode requestAbort(BookingCreateRemote.Identity identity) {
         var guard = jdbc.queryForList("""
                 SELECT id FROM showtimes WHERE id=? AND schedule_version=? AND fencing_token=?
@@ -59,7 +56,6 @@ class CreateBookingCompletion {
     }
 
     // Only validated terminal evidence from the authenticated Booking response enters this transaction.
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     boolean complete(UUID operation, long showtime, long version, long fence, String state, JsonNode result) {
         if (!validResult(state, result)) {
             return false;

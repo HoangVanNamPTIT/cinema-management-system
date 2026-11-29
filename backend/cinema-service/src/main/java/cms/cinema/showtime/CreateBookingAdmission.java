@@ -9,8 +9,6 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
@@ -23,7 +21,6 @@ class CreateBookingAdmission {
         this.json = json;
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     Admission admit(UUID operation, long showtime, long version, long user, List<Long> requestedSeats) {
         if (showtime < 1 || version < 1 || user < 1 || requestedSeats.isEmpty() || requestedSeats.size() > 6
                 || requestedSeats.stream().anyMatch(seat -> seat == null || seat < 1)

@@ -52,7 +52,7 @@ class BookingInventoryBreakerTest {
                 org.mockito.Mockito.when(problems.correlationId(request)).thenReturn(UUID.randomUUID().toString());
                 var controller = new BookingInventoryController(mock(InventoryInitialization.class), transport,
                         mock(JdbcTemplate.class), JsonMapper.builder().build(), problems, new CinemaCircuit(),
-                        "http://127.0.0.1:" + server.getAddress().getPort());
+                        mock(CreateDatabaseDeadline.class), "http://127.0.0.1:" + server.getAddress().getPort());
                 for (int i = 0; i < 6; i++) {
                     assertCode(controller, request, "SYS_DEPENDENCY_UNAVAILABLE");
                 }

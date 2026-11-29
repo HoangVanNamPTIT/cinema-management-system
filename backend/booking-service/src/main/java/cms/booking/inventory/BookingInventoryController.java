@@ -17,8 +17,12 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,9 +40,10 @@ class BookingInventoryController {
     private final BookingHttpProblems problems;
     private final String origin;
     private final CinemaCircuit cinema;
+    private final CreateDatabaseDeadline database;
 
     BookingInventoryController(InventoryInitialization inventory, PaymentTransport transport, JdbcTemplate jdbc,
-            JsonMapper json, BookingHttpProblems problems, CinemaCircuit cinema,
+            JsonMapper json, BookingHttpProblems problems, CinemaCircuit cinema, CreateDatabaseDeadline database,
             @Value("${CMS_BOOKING_CINEMA_URL:}") String origin) {
         this.inventory = inventory;
         this.transport = transport;
@@ -47,6 +52,7 @@ class BookingInventoryController {
         this.problems = problems;
         this.origin = origin;
         this.cinema = cinema;
+        this.database = database;
     }
 
     @GetMapping("/api/v1/showtimes/{showtimeId}/seats")
@@ -72,16 +78,23 @@ class BookingInventoryController {
             throw new Problem(404, "BK_SHOWTIME_NOT_FOUND");
         }
         var snapshot = context.snapshot();
-        if (context.eligible()) {
-            try {
-                inventory.initialize(snapshot);
-            } catch (DuplicateKeyException race) {
-                // The transaction has rolled back. Verify the committed winner without repeating the write.
-                var winner = read(context);
-                return ResponseEntity.ok().header("X-Correlation-ID", correlation).body(winner);
+        try {
+            if (context.eligible()) {
+                try {
+                    database.execute(deadline, () -> {
+                        inventory.initialize(snapshot);
+                        return null;
+                    });
+                } catch (DuplicateKeyException race) {
+                    // Verify the winner in a fresh transaction without repeating the write.
+                }
             }
+            var layout = database.execute(deadline, () -> read(context));
+            return ResponseEntity.ok().header("X-Correlation-ID", correlation).body(layout);
+        } catch (PessimisticLockingFailureException | QueryTimeoutException
+                | TransactionTimedOutException | CannotCreateTransactionException timeout) {
+            throw unavailable();
         }
-        return ResponseEntity.ok().header("X-Correlation-ID", correlation).body(read(context));
     }
 
     private Context parse(PaymentTransport.Reply reply, long id) {
