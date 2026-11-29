@@ -46,6 +46,16 @@ public class PaymentTransport implements AutoCloseable {
                 "GET", null, correlation, deadline, 1000, credentials.bookingToCinema(), 131_072);
     }
 
+    public Reply cinemaCreateStatus(URI origin, UUID operation, UUID correlation, long deadline) {
+        return exchange(origin.resolve("/internal/v1/coordination-operations/" + operation), "GET",
+                null, correlation, deadline, 1000, credentials.bookingToCinema(), 16_384);
+    }
+
+    public Reply cinemaCreateSubmit(URI origin, long showtimeId, String body, UUID correlation, long deadline) {
+        return exchange(origin.resolve("/internal/v1/showtimes/" + showtimeId + "/booking-operations"), "POST",
+                body, correlation, deadline, 1000, credentials.bookingToCinema(), 16_384);
+    }
+
     private Reply exchange(URI endpoint, String method, String json, UUID correlation, long deadline, int cap) {
         return exchange(endpoint, method, json, correlation, deadline, cap, credentials.bookingToPayment(), 16_384);
     }

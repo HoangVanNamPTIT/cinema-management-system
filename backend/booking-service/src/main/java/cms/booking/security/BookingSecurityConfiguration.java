@@ -3,6 +3,7 @@ package cms.booking.security;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -23,7 +24,8 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 class BookingSecurityConfiguration {
     @Bean
-    SecurityFilterChain bookingSecurity(HttpSecurity http, JwtDecoder userJwtDecoder, BookingHttpProblems problems)
+    SecurityFilterChain bookingSecurity(HttpSecurity http, JwtDecoder userJwtDecoder, BookingHttpProblems problems,
+            @Value("${cms.create.ingress.enabled:false}") boolean createEnabled)
             throws Exception {
         var roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("role");
@@ -34,13 +36,18 @@ class BookingSecurityConfiguration {
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/**"))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
-                .authorizeHttpRequests(access -> access
+                .authorizeHttpRequests(access -> {
+                    if (createEnabled) {
+                        access.requestMatchers(HttpMethod.POST, "/api/v1/booking-orders").authenticated();
+                    }
+                    access
                         .requestMatchers(HttpMethod.POST, "/api/v1/booking-orders/{orderId}/payments",
                                 "/api/v1/booking-orders/{orderId}/cancel").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/showtimes/{showtimeId}/seats",
                                 "/api/v1/booking-orders", "/api/v1/booking-orders/{orderId}",
                                 "/api/v1/booking-orders/{orderId}/ticket").authenticated()
-                        .anyRequest().denyAll())
+                        .anyRequest().denyAll();
+                })
                 .oauth2ResourceServer(resource -> resource.bearerTokenResolver(BookingSecurityConfiguration::bearerToken)
                         .jwt(jwtSpec -> jwtSpec.decoder(userJwtDecoder).jwtAuthenticationConverter(jwt))
                         .authenticationEntryPoint(problems::unauthenticated)

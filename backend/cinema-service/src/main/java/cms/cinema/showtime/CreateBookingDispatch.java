@@ -21,15 +21,17 @@ class CreateBookingDispatch {
             UUID correlation, long deadline) {
         var committed = admission.admit(operation, showtime, version, user, seats);
         if (!committed.created()) {
-            return new Submission(committed, Disposition.REPLAY, committed.terminalResult() == null);
+            return new Submission(committed, Disposition.REPLAY, committed.terminalResult() == null, null);
         }
         var observed = remote.dispatch(origin, committed, correlation, deadline);
         boolean terminal = completion.complete(operation, showtime, version, committed.fence(), observed.state(),
                 observed.result());
-        return new Submission(committed, Disposition.NEW, !terminal && !"IN_PROGRESS".equals(observed.state()));
+        return new Submission(committed, Disposition.NEW, !terminal && !"IN_PROGRESS".equals(observed.state()),
+                terminal ? observed : null);
     }
 
     enum Disposition { NEW, REPLAY }
 
-    record Submission(CreateBookingAdmission.Admission admission, Disposition admissionDisposition, boolean uncertain) {}
+    record Submission(CreateBookingAdmission.Admission admission, Disposition admissionDisposition, boolean uncertain,
+                      BookingCreateRemote.Outcome terminal) {}
 }

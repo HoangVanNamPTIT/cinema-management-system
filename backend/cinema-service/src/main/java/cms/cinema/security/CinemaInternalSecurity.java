@@ -25,6 +25,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.http.HttpMethod.POST;
 
 @Configuration(proxyBeanMethods = false)
 public class CinemaInternalSecurity {
@@ -37,7 +38,8 @@ public class CinemaInternalSecurity {
         var paths = PathPatternRequestMatcher.withDefaults();
         return http.securityMatchers(matchers -> matchers.requestMatchers(
                         paths.matcher(GET, "/internal/v1/showtimes/{showtimeId}/booking-context"),
-                        paths.matcher(GET, "/internal/v1/coordination-operations/{operationId}")))
+                        paths.matcher(GET, "/internal/v1/coordination-operations/{operationId}"),
+                        paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/booking-operations")))
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

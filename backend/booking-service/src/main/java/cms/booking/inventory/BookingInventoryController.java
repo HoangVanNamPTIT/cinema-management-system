@@ -57,14 +57,16 @@ class BookingInventoryController {
 
     @GetMapping("/api/v1/showtimes/{showtimeId}/seats")
     ResponseEntity<Layout> layout(@PathVariable("showtimeId") long id, HttpServletRequest request) {
+        return layout(id, problems.correlationId(request), System.nanoTime() + TimeUnit.SECONDS.toNanos(4));
+    }
+
+    ResponseEntity<Layout> layout(long id, String correlation, long deadline) {
         if (id < 1) {
             throw new Problem(400, "SYS_VALIDATION_FAILED");
         }
-        String correlation = problems.correlationId(request);
         if (origin.isBlank()) {
             throw unavailable();
         }
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
         Context context;
         try {
             context = cinema.executeSupplier(() -> parse(
