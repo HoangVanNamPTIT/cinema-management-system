@@ -91,16 +91,7 @@ class ShowtimeCancellationRecovery {
                 observed = send(target, item, "cancellation-blocks", command.toString(), deadline);
                 decoded = decode(observed);
             }
-            if (observed.status() == 200 && matches(item, decoded)) {
-                var time = timestamp(decoded.path("blockedAt"));
-                if ("BLOCK_ESTABLISHED".equals(decoded.path("operationState").asString()) && time != null
-                        && time.isBefore(item.start()) && decoded.path("result").isNull()) {
-                    recordBlock(item, time, deadline);
-                } else if ("REJECTED".equals(decoded.path("operationState").asString())
-                        && decoded.path("blockedAt").isNull() && rejection(decoded.path("result"))) {
-                    finish(item, "REJECTED", decoded.path("result"), deadline);
-                }
-            }
+            applyAdmission(item, observed, deadline);
             return;
         }
         if (observed.status() != 200 || !matches(item, decoded) || item.blocked() == null
@@ -131,6 +122,56 @@ class ShowtimeCancellationRecovery {
                 finish(item, "COMPLETED", terminal.path("result"), deadline);
             }
         }
+    }
+
+    boolean observePublic(UUID id, boolean firstDispatch, long deadline) {
+        var item = database.execute(deadline, () -> current(id, false));
+        if (item == null || origin.isBlank()) {
+            return false;
+        }
+        if ("BLOCK_ESTABLISHED".equals(item.state())) {
+            return item.blocked() != null && item.blocked().isBefore(item.start());
+        }
+        URI target = URI.create(origin);
+        BookingCoordinationTransport.Reply reply;
+        if (firstDispatch && "IN_PROGRESS".equals(item.state())) {
+            var command = identity(item).put("startTime", item.start().toInstant(ZoneOffset.UTC).toString());
+            reply = send(target, item, "cancellation-blocks", command.toString(), deadline);
+        } else {
+            reply = breaker.cancellationCall(() -> transport.query(target, id, UUID.randomUUID(), deadline),
+                    result -> operationReply(item, result));
+        }
+        if ("IN_PROGRESS".equals(item.state())) {
+            return applyAdmission(item, reply, deadline);
+        }
+        var body = decode(reply);
+        if (reply.status() != 200 || !operationReply(item, reply)) {
+            return false;
+        }
+        if (completed(body)) {
+            finish(item, "COMPLETED", body.path("result"), deadline);
+        }
+        return true;
+    }
+
+    boolean configured() {
+        return !origin.isBlank();
+    }
+
+    private boolean applyAdmission(Pending item, BookingCoordinationTransport.Reply reply, long deadline) {
+        if (reply.status() != 200 || !operationReply(item, reply)) {
+            return false;
+        }
+        var body = decode(reply);
+        if ("BLOCK_ESTABLISHED".equals(body.path("operationState").asString())) {
+            recordBlock(item, timestamp(body.path("blockedAt")), deadline);
+            return true;
+        }
+        if ("REJECTED".equals(body.path("operationState").asString())) {
+            finish(item, "REJECTED", body.path("result"), deadline);
+            return true;
+        }
+        return false;
     }
 
     private BookingCoordinationTransport.Reply send(URI target, Pending item, String step, String command, long deadline) {
