@@ -175,7 +175,7 @@ class ShowtimeCancellationRecovery {
     }
 
     private BookingCoordinationTransport.Reply send(URI target, Pending item, String step, String command, long deadline) {
-        return breaker.cancellationCall(() -> transport.cancellation(target, item.showtime(), step, command, deadline),
+        return breaker.cancellationCall(() -> transport.mutation(target, item.showtime(), step, command, deadline),
                 reply -> {
                     var body = decode(reply);
                     if (reply.status() == 200 && "cancellation-processing".equals(step)) {

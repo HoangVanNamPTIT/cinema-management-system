@@ -65,9 +65,14 @@ class ShowtimeUpdateTransactionMySqlTest {
         assertEquals(Boolean.TRUE, jdbc.queryForObject(
                 "SELECT has_showtime_history FROM screening_rooms WHERE id=41", Boolean.class));
         String committed = stamp(jdbc, 41);
+        String committedContext = context(jdbc, operation.id());
+        var json = JsonMapper.builder().build();
+        assertEquals(json.readTree(context).path("businessContext"), json.readTree(committedContext).path("businessContext"));
+        assertEquals("Update Film", json.readTree(committedContext).path("synchronization")
+                .path("scheduleSnapshot").path("movieTitle").asString());
         restarted.commit(operation, deadline());
         assertEquals(committed, stamp(jdbc, 41));
-        assertEquals(context, context(jdbc, operation.id()));
+        assertEquals(committedContext, context(jdbc, operation.id()));
 
         var conflictTarget = new ShowtimeUpdateTransaction.Target(40, 41, start.plusHours(4), 110);
         var conflict = service.admit(UUID.randomUUID(), 42, conflictTarget, deadline());

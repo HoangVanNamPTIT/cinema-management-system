@@ -106,7 +106,12 @@ class ShowtimeUpdateTransaction {
                 throw problem(409, "CS_COORDINATION_CONTEXT_MISMATCH");
             }
             var now = clock();
+            var context = (tools.jackson.databind.node.ObjectNode) prior.context().deepCopy();
             if (!noOp) {
+                if (context.has("synchronization")) {
+                    throw problem(409, "CS_COORDINATION_CONTEXT_MISMATCH");
+                }
+                writeSynchronization(context.putObject("synchronization"), admission);
                 jdbc.update("""
                         UPDATE showtimes SET movie_id=?,room_id=?,start_time=?,end_time=?,ticket_price=?,
                             schedule_version=?,updated_at=? WHERE id=?
@@ -118,10 +123,69 @@ class ShowtimeUpdateTransaction {
                         """, now, target.room());
             }
             jdbc.update("""
-                    UPDATE coordination_operations SET operation_state='LOCAL_COMMITTED',updated_at=? WHERE id=?
-                    """, now, admission.id().toString());
+                    UPDATE coordination_operations SET operation_state='LOCAL_COMMITTED',operation_context=?,updated_at=? WHERE id=?
+                    """, context.toString(), now, admission.id().toString());
             return null;
         });
+    }
+
+    Work current(UUID id, long deadline) {
+        return database.execute(deadline, () -> {
+            var prior = stored(id, false);
+            if (prior == null) {
+                return null;
+            }
+            var admission = prior.admission();
+            boolean committed = "LOCAL_COMMITTED".equals(prior.state());
+            if (!committed && !"BLOCK_ESTABLISHED".equals(prior.state()) && !"IN_PROGRESS".equals(prior.state())) {
+                return null;
+            }
+            boolean matched = Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM showtimes WHERE id=? AND active_operation_id=?
+                        AND guard_state='MUTATION_IN_PROGRESS' AND schedule_version=? AND fencing_token=?)
+                    """, Boolean.class, admission.showtime(), id.toString(),
+                    committed ? admission.target() : admission.base(), admission.fence()));
+            return matched && prior.abortIntent().isNull()
+                    ? new Work(admission, prior.state(), prior.context().path("synchronization")) : null;
+        });
+    }
+
+    void finish(Admission admission, boolean rejected, JsonNode result, long deadline) {
+        database.execute(deadline, () -> {
+            var schedule = lock(admission.showtime(), admission.requested());
+            var prior = matched(admission);
+            if (!(rejected ? "IN_PROGRESS" : "LOCAL_COMMITTED").equals(prior.state())
+                    || !owns(schedule, admission, rejected ? admission.base() : admission.target())
+                    || !prior.abortIntent().isNull()) {
+                throw problem(409, "CS_COORDINATION_GUARD_BUSY");
+            }
+            var now = clock();
+            jdbc.update("""
+                    UPDATE coordination_operations SET operation_state=?,terminal_result=?,completed_at=?,
+                        updated_at=?,next_recovery_at=NULL WHERE id=?
+                    """, rejected ? "REJECTED" : "COMPLETED", result.toString(), now, now, admission.id().toString());
+            jdbc.update("UPDATE showtimes SET guard_state='IDLE',active_operation_id=NULL WHERE id=?", admission.showtime());
+            return null;
+        });
+    }
+
+    private void writeSynchronization(tools.jackson.databind.node.ObjectNode payload, Admission admission) {
+        var target = admission.requested();
+        String title = jdbc.queryForObject("SELECT title FROM movies WHERE id=?", String.class, target.movie());
+        var layout = jdbc.queryForObject("SELECT row_count,column_count,name FROM screening_rooms WHERE id=?",
+                (row, index) -> new Layout(row.getInt(1), row.getInt(2), row.getString(3)), target.room());
+        payload.putObject("scheduleSnapshot").put("movieId", target.movie()).put("movieTitle", title)
+                .put("roomId", target.room()).put("roomName", layout.name()).put("startTime", utc(target.start()))
+                .put("endTime", utc(admission.end())).put("ticketPrice", target.price());
+        var seats = payload.putObject("roomLayout").put("rowCount", layout.rows()).put("columnCount", layout.columns())
+                .putArray("physicalSeats");
+        jdbc.query("""
+                SELECT id,seat_code,`row_number`,column_number FROM physical_seats WHERE room_id=?
+                ORDER BY `row_number`,column_number
+                """, row -> {
+                    seats.addObject().put("physicalSeatId", row.getLong(1)).put("seatCode", row.getString(2))
+                            .put("rowNumber", row.getInt(3)).put("columnNumber", row.getInt(4));
+                }, target.room());
     }
 
     private LocalDateTime validate(long showtime, Schedule schedule, Target target) {
@@ -205,10 +269,14 @@ class ShowtimeUpdateTransaction {
     }
 
     private Stored stored(UUID id) {
+        return stored(id, true);
+    }
+
+    private Stored stored(UUID id, boolean lock) {
         return jdbc.query("""
                 SELECT showtime_id,operation_type,owner_service,schedule_version,fencing_token,operation_state,
-                    operation_context FROM coordination_operations WHERE id=? FOR UPDATE
-                """, (row, index) -> {
+                    operation_context FROM coordination_operations WHERE id=?
+                """ + (lock ? " FOR UPDATE" : ""), (row, index) -> {
                     if (!"UPDATE_SHOWTIME".equals(row.getString(2)) || !"CINEMA".equals(row.getString(3))) {
                         throw problem(409, "CS_COORDINATION_CONTEXT_MISMATCH");
                     }
@@ -219,7 +287,7 @@ class ShowtimeUpdateTransaction {
                             parsed(target.path("startTime")), target.path("ticketPrice").asLong());
                     return new Stored(new Admission(id, row.getLong(1), row.getLong(4), row.getLong(5),
                             business.path("targetScheduleVersion").asLong(), request, parsed(target.path("endTime"))),
-                            row.getString(6), context.path("controlMetadata").path("abortIntent"));
+                            row.getString(6), context.path("controlMetadata").path("abortIntent"), context);
                 }, id.toString()).stream().findFirst().orElse(null);
     }
 
@@ -258,7 +326,9 @@ class ShowtimeUpdateTransaction {
         }
     }
     record Admission(UUID id, long showtime, long base, long fence, long target, Target requested, LocalDateTime end) {}
-    private record Stored(Admission admission, String state, JsonNode abortIntent) {}
+    record Work(Admission admission, String state, JsonNode synchronization) {}
+    private record Stored(Admission admission, String state, JsonNode abortIntent, JsonNode context) {}
+    private record Layout(int rows, int columns, String name) {}
     private record Keys(long movie, long room) {}
     private record Movie(int duration, LocalDate release, boolean visible) {}
     private record Room(int rows, int columns) {}

@@ -47,7 +47,7 @@ class BookingCoordinationTransport {
                 "POST", json, UUID.randomUUID(), deadline, 1000);
     }
 
-    Reply cancellation(URI origin, long showtime, String step, String json, long deadline) {
+    Reply mutation(URI origin, long showtime, String step, String json, long deadline) {
         return exchange(origin.resolve(PATH + showtime + "/" + step), "POST", json, UUID.randomUUID(), deadline, 1000);
     }
 

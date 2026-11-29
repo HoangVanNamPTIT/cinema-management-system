@@ -42,6 +42,9 @@ public class BookingInternalSecurity {
                 paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/cancellation-blocks"),
                 paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/cancellation-processing"),
                 paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/cancellation-completion"),
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/mutation-blocks"),
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/schedule-sync"),
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/mutation-completion"),
                 paths.matcher(POST, "/internal/v1/coordination-operations/{operationId}/abort")))
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)

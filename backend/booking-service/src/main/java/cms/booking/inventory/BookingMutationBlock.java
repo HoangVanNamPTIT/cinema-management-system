@@ -87,7 +87,7 @@ class BookingMutationBlock {
     }
 
     // The internal sender supplies a validated CS10 snapshot from the durable Cinema operation.
-    void synchronizeFromCommittedCinema(Command command, Sync sync, long deadline) {
+    Synchronization synchronizeFromCommittedCinema(Command command, Sync sync, long deadline) {
         var snapshot = new InventoryInitialization.Snapshot(command.showtime(), command.target(), sync.room(),
                 sync.start(), sync.end(), sync.rows(), sync.columns(), sync.seats());
         InventoryInitialization.validate(snapshot);
@@ -104,7 +104,7 @@ class BookingMutationBlock {
         sync.seats().forEach(seat -> layout.addObject().put("physicalSeatId", seat.id()).put("seatCode", seat.code())
                 .put("rowNumber", seat.row()).put("columnNumber", seat.column()));
         String encoded = context.toString();
-        database.execute(deadline, () -> {
+        return database.execute(deadline, () -> {
             var control = lock(command.showtime());
             var prior = existing(command, control);
             if (prior == null) {
@@ -113,7 +113,10 @@ class BookingMutationBlock {
             if (("COMPLETED".equals(prior.outcome().state()) || (control != null
                     && control.version() == command.target() && "BLOCK_ESTABLISHED".equals(prior.outcome().state())))
                     && prior.context().equals(json.readTree(encoded))) {
-                return null;
+                if (control == null) {
+                    throw conflict("BK_COORDINATION_INVALID_STATE");
+                }
+                return new Synchronization(prior.outcome().state(), control.initialized());
             }
             if (!"BLOCK_ESTABLISHED".equals(prior.outcome().state()) || control.version() != command.base()
                     || prior.context().size() != 1) {
@@ -160,7 +163,7 @@ class BookingMutationBlock {
                     UPDATE booking_coordination_operations SET operation_context=?,updated_at=UTC_TIMESTAMP(6)
                     WHERE operation_id=?
                     """, encoded, command.id().toString());
-            return null;
+            return new Synchronization("BLOCK_ESTABLISHED", control.initialized());
         });
     }
 
@@ -251,6 +254,7 @@ class BookingMutationBlock {
     }
 
     record Outcome(String state, JsonNode result) {}
+    record Synchronization(String state, boolean initialized) {}
     record Sync(long movie, String title, long room, String roomName, LocalDateTime start, LocalDateTime end,
                 long price, int rows, int columns, List<InventoryInitialization.Seat> seats) {
         Sync {
