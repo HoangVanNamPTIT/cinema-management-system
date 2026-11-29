@@ -36,10 +36,16 @@ public final class CreateDispatchProbe {
                     }
                     return null;
                 })).toList();
+                long started = System.nanoTime();
                 gate.countDown();
                 for (var task : tasks) {
                     task.get(10, TimeUnit.SECONDS);
                 }
+                long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+                if (!recovery && elapsed >= 4000) {
+                    throw new AssertionError("CREATE dispatch exceeded its workflow deadline: " + elapsed);
+                }
+                System.out.println("CMS_CREATE_WORKFLOW_ELAPSED_MS=" + elapsed);
             }
             var state = jdbc.queryForObject("""
                     SELECT CONCAT(guard_state,':',fencing_token,':',active_operation_id IS NULL)
