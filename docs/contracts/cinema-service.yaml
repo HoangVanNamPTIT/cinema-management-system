@@ -7148,12 +7148,17 @@ paths:
                   properties:
                     operationType:
                       const: CREATE_BOOKING
+                    admissionDisposition:
+                      type: string
+                      enum: [NEW, REPLAY]
+                  required: [admissionDisposition]
               examples:
                 processing:
                   value:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: IN_PROGRESS
                     scheduleVersion: 1
                     fencingToken: 1
@@ -7163,6 +7168,7 @@ paths:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: COMPLETED
                     scheduleVersion: 1
                     fencingToken: 1
@@ -7174,6 +7180,7 @@ paths:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: REJECTED
                     scheduleVersion: 1
                     fencingToken: 1
@@ -7185,6 +7192,7 @@ paths:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: ABORTED
                     scheduleVersion: 1
                     fencingToken: 1

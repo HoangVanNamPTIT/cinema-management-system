@@ -21,6 +21,7 @@ public final class CreateDispatchProbe {
             var jdbc = app.getBean(JdbcTemplate.class);
             var worker = app.getBean(CreateBookingRecovery.class);
             var gate = new CountDownLatch(1);
+            var dispositions = new java.util.concurrent.ConcurrentLinkedQueue<CreateBookingDispatch.Disposition>();
             var id = UUID.fromString(args[1]);
             if (recovery) {
                 jdbc.update("UPDATE coordination_operations SET next_recovery_at=UTC_TIMESTAMP(6) WHERE id=?", id.toString());
@@ -31,8 +32,12 @@ public final class CreateDispatchProbe {
                     if (recovery) {
                         worker.recover();
                     } else {
-                        dispatch.submit(URI.create(args[0]), id, 1, 7, 1, List.of(222L), UUID.randomUUID(),
+                        var submitted = dispatch.submit(URI.create(args[0]), id, 1, 7, 1, List.of(222L), UUID.randomUUID(),
                                 BookingCoordinationTransport.workflowDeadline());
+                        if (!submitted.uncertain()) {
+                            throw new AssertionError("Dropped response must retain uncertainty");
+                        }
+                        dispositions.add(submitted.admissionDisposition());
                     }
                     return null;
                 })).toList();
@@ -46,6 +51,10 @@ public final class CreateDispatchProbe {
                     throw new AssertionError("CREATE dispatch exceeded its workflow deadline: " + elapsed);
                 }
                 System.out.println("CMS_CREATE_WORKFLOW_ELAPSED_MS=" + elapsed);
+            }
+            if (!recovery && (dispositions.size() != 2 || !dispositions.contains(CreateBookingDispatch.Disposition.NEW)
+                    || !dispositions.contains(CreateBookingDispatch.Disposition.REPLAY))) {
+                throw new AssertionError("Concurrent submissions must yield exactly one NEW and one REPLAY");
             }
             var state = jdbc.queryForObject("""
                     SELECT CONCAT(guard_state,':',fencing_token,':',active_operation_id IS NULL)

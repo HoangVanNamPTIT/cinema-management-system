@@ -17,13 +17,19 @@ class CreateBookingDispatch {
         this.completion = completion;
     }
 
-    void submit(URI origin, UUID operation, long showtime, long version, long user, List<Long> seats,
+    Submission submit(URI origin, UUID operation, long showtime, long version, long user, List<Long> seats,
             UUID correlation, long deadline) {
         var committed = admission.admit(operation, showtime, version, user, seats);
         if (!committed.created()) {
-            return;
+            return new Submission(committed, Disposition.REPLAY, committed.terminalResult() == null);
         }
         var observed = remote.dispatch(origin, committed, correlation, deadline);
-        completion.complete(operation, showtime, version, committed.fence(), observed.state(), observed.result());
+        boolean terminal = completion.complete(operation, showtime, version, committed.fence(), observed.state(),
+                observed.result());
+        return new Submission(committed, Disposition.NEW, !terminal && !"IN_PROGRESS".equals(observed.state()));
     }
+
+    enum Disposition { NEW, REPLAY }
+
+    record Submission(CreateBookingAdmission.Admission admission, Disposition admissionDisposition, boolean uncertain) {}
 }

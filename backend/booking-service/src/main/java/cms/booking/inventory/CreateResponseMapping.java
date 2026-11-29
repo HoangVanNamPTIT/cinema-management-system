@@ -7,7 +7,7 @@ final class CreateResponseMapping {
     private CreateResponseMapping() {}
 
     static Reply durable(UUID operation, long authenticatedOwner, long storedOwner, boolean sameContext,
-            boolean replay, boolean uncertain, String state, JsonNode result) {
+            String admissionDisposition, boolean uncertain, String state, JsonNode result) {
         if (authenticatedOwner != storedOwner) {
             return problem(404, "BK_SHOWTIME_NOT_FOUND");
         }
@@ -20,7 +20,7 @@ final class CreateResponseMapping {
         return switch (state) {
             case "IN_PROGRESS" -> result == null || result.isNull()
                     ? new Reply(202, null, operation, null) : unknown();
-            case "COMPLETED" -> completed(replay, result);
+            case "COMPLETED" -> completed(admissionDisposition, result);
             case "REJECTED" -> rejected(result);
             case "ABORTED" -> exact(result, "ABORTED") && "CO_SAFE_ABORTED".equals(result.path("reasonCode").asString())
                     ? problem(409, "SYS_OPERATION_ABORTED") : unknown();
@@ -44,11 +44,13 @@ final class CreateResponseMapping {
         };
     }
 
-    private static Reply completed(boolean replay, JsonNode result) {
+    private static Reply completed(String disposition, JsonNode result) {
         if (exact(result, "BOOKING_CREATED")) {
             var order = result.path("orderId");
             if (order.isIntegralNumber() && order.canConvertToLong() && order.asLong() > 0) {
-                return new Reply(replay ? 200 : 201, null, null, order.asLong());
+                if ("NEW".equals(disposition) || "REPLAY".equals(disposition)) {
+                    return new Reply("NEW".equals(disposition) ? 201 : 200, null, null, order.asLong());
+                }
             }
         }
         return unknown();
