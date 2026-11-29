@@ -12,6 +12,8 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
 import org.springframework.dao.DuplicateKeyException;
@@ -108,12 +110,32 @@ class BookingCreateCutoffMySqlTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM showtime_seats WHERE showtime_id=3", Integer.class));
         var racing = command(UUID.randomUUID(), 4, 6, start, 1);
         var gate = new CountDownLatch(1);
+        var bothSawAbsent = new CyclicBarrier(2);
+        var duplicateCount = new AtomicInteger();
+        var racingJdbc = new JdbcTemplate(source) {
+            @Override
+            public int update(String sql, Object... args) {
+                if (sql.contains("INSERT INTO showtime_booking_controls")) {
+                    try {
+                        bothSawAbsent.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(interrupted);
+                    } catch (java.util.concurrent.BrokenBarrierException | java.util.concurrent.TimeoutException failure) {
+                        throw new IllegalStateException("Both requests must observe an absent control", failure);
+                    }
+                }
+                return super.update(sql, args);
+            }
+        };
+        var racingService = new BookingCreateCutoff(racingJdbc, JsonMapper.builder().build());
         Callable<BookingCreateCutoff.Terminal> request = () -> {
             assertTrue(gate.await(5, TimeUnit.SECONDS));
             try {
-                return tx.execute(scope -> service.abort(racing));
+                return tx.execute(scope -> racingService.abort(racing));
             } catch (DuplicateKeyException collision) {
-                return tx.execute(scope -> service.reconcileInsertRace(racing));
+                duplicateCount.incrementAndGet();
+                return tx.execute(scope -> racingService.reconcileInsertRace(racing));
             }
         };
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -122,6 +144,7 @@ class BookingCreateCutoffMySqlTest {
             gate.countDown();
             assertEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
         }
+        assertEquals(1, duplicateCount.get(), "One first-insert loser must reconcile after rollback");
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM booking_coordination_operations WHERE showtime_id=4", Integer.class));
 
