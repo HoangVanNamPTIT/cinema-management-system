@@ -302,3 +302,14 @@ XSP-IP05-T02, INC01 r2, baseline 8d58b51 and runtime 4037a1eb0e57f8ba241fc4ca856
 | Compounded C01 delays and committed reply timeout | Contracted uncertainty below 4000 ms, durable same-key recovery | Two 720 ms read delays and a 1150 ms submit-response delay yielded 503 SYS_OPERATION_OUTCOME_UNKNOWN at 2541 ms. Booking and Cinema both recorded COMPLETED, Cinema guard IDLE, and one order. Same-key recovery and replay returned 200 at 83 and 57 ms with one immutable order ID. | PASS |
 
 Scoped verdict: CREATE passed the required DD01 fault checks and is ready for owner activation review. The pool failures occurred before admission, with zero writes verified after release. Transaction rollback after a local write is covered by the equivalent-revision native regressions in the preceding checkpoint. No application change or new build. Reused prior authenticated ingress, rollback, concurrency, and default-disabled evidence at 4037a1e. This verdict covers the tested fault schedules and retains unrelated release restrictions. CREATE remains default-disabled, UPDATE/CANCEL remain gated, and PR #2 is open and draft at the verified revision. Owner activation approval pending.
+
+### CREATE default activation — 2026-11-29 ICT
+
+Owner approved CREATE activation at runtime base 4037a1e. Readiness evidence committed at 3004d2a. Booking and Cinema application defaults enable the existing CREATE ingress property. Existing credentials and service URLs remain required.
+
+| Criterion | Method and expected | Actual |
+|---|---|---|
+| Normal deployment defaults | `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/inc01/probe-create-activation.ps1`. Rebuilt Booking/Cinema, existing Gateway, signed HTTP with activation flag unset and disposable MySQL 8.4. Expect contracted success, replay, auth and conflict responses within DD01. | PASS. 201/200, 401/404/409, concurrent 201/503 followed by 200. Exactly two orders for two keys. UPDATE and CANCEL each returned 403 and left schedule/version/guard and non-CREATE ledgers unchanged. `.tmp/inc01/fix12-14/create-activation-results.txt`. |
+| Targeted regressions | Booking/Cinema Maven package, four selected breaker, transport and mapping test classes. Expect zero failures, errors or skips. | PASS. Seven tests, both packages built, 33.714 s at 19:09 ICT. `.tmp/inc01/fix12-14/create-activation-package.log`. |
+
+Prior DD01 rollback and recovery checks retained. Deployment verification used local application processes and disposable schemas. Human effort and total automated elapsed time Unknown. PR #2 remains draft.
