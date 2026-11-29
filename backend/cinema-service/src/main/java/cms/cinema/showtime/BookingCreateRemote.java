@@ -42,6 +42,13 @@ class BookingCreateRemote {
         return call(identity, false, () -> transport.query(origin, identity.id(), UUID.randomUUID(), deadline));
     }
 
+    Outcome abort(URI origin, Identity identity, JsonNode context, long deadline) {
+        var body = json.createObjectNode().put("showtimeId", identity.showtime()).put("operationType", "CREATE_BOOKING")
+                .put("scheduleVersion", identity.version()).put("fencingToken", identity.fence());
+        body.set("businessContext", context);
+        return call(identity, true, () -> transport.abort(origin, identity.id(), body.toString(), deadline));
+    }
+
     private Outcome call(Identity identity, boolean post, Supplier<BookingCoordinationTransport.Reply> send) {
         try {
             return circuit.executeSupplier(() -> classify(identity, post, send.get()));
@@ -90,10 +97,13 @@ class BookingCreateRemote {
                 || (status == 403 && code.equals("SYS_ACCESS_DENIED"))) {
             throw new Ignored();
         }
-        if ((!post && status == 404 && code.equals("BK_COORDINATION_OPERATION_NOT_FOUND"))
-                || (status == 400 && Set.of("SYS_INVALID_REQUEST", "SYS_VALIDATION_FAILED").contains(code))
+        if (!post && status == 404 && code.equals("BK_COORDINATION_OPERATION_NOT_FOUND")) {
+            return new Outcome(null, null, true);
+        }
+        if ((status == 400 && Set.of("SYS_INVALID_REQUEST", "SYS_VALIDATION_FAILED").contains(code))
                 || (post && status == 409 && Set.of("BK_COORDINATION_CONTEXT_MISMATCH", "BK_STALE_FENCING_TOKEN",
-                        "BK_COORDINATION_BLOCK_CONFLICT", "BK_COORDINATION_INVALID_STATE").contains(code))
+                        "BK_COORDINATION_BLOCK_CONFLICT", "BK_COORDINATION_INVALID_STATE",
+                        "BK_COORDINATION_ABORT_NOT_ALLOWED").contains(code))
                 || (post && status == 415 && code.equals("SYS_UNSUPPORTED_MEDIA_TYPE"))) {
             return new Outcome(null, null);
         }
@@ -105,7 +115,11 @@ class BookingCreateRemote {
     }
 
     record Identity(UUID id, long showtime, long version, long fence) {}
-    record Outcome(String state, JsonNode result) {}
+    record Outcome(String state, JsonNode result, boolean absent) {
+        Outcome(String state, JsonNode result) {
+            this(state, result, false);
+        }
+    }
     private static final class Ignored extends RuntimeException {}
     private static final class InvalidRemote extends RuntimeException {}
 }

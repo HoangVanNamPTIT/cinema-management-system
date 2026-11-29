@@ -2922,7 +2922,7 @@ paths:
       x-api-id: API-BK-INT-09
       operationId: abortBookingCoordinationOperation
       description: 'Cinema only; BK-13; durable abort intent before mutation abort; never after local commit or cancellation
-        block. Absent-operation context schema BLOCKED.
+        block. FIX-DEC16 authorizes the typed CREATE-only absent-operation protocol. Booking 404 is observational; UPDATE/CANCEL restrictions retained.
 
 
         AM-07A-08: SEC-DEC01–08: SVC-C01 Booking→Cinema 3, C02 Cinema→Booking 9, C03 Booking→Payment 2 exact method/path.

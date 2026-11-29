@@ -10,8 +10,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
+import org.springframework.dao.DuplicateKeyException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnabledIfEnvironmentVariable(named = "CMS_BOOKING_PROBE_DB_URL", matches = ".+")
 class BookingCreateCutoffMySqlTest {
     @Test
-    void preservesAtomicRejectionAndHistoricalReplay() {
+    void preservesAtomicRejectionAndHistoricalReplay() throws Exception {
         String url = System.getenv("CMS_BOOKING_PROBE_DB_URL");
         Flyway.configure().dataSource(url, "cms_booking_migration",
                 System.getenv("CMS_BOOKING_FLYWAY_PASSWORD")).load().migrate();
@@ -84,6 +87,70 @@ class BookingCreateCutoffMySqlTest {
                 1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
         assertEquals("BK_SEAT_UNAVAILABLE", tx.execute(scope -> service.allocate(overlap)).result().path("errorCode").asString());
         assertEquals("AVAILABLE", jdbc.queryForObject("SELECT status FROM showtime_seats WHERE id=?", String.class, seat + 1));
+        assertEquals(allocated, tx.execute(scope -> service.abort(create)));
+        var absent = command(UUID.randomUUID(), 3, 4, start, 1);
+        tx.executeWithoutResult(scope -> {
+            assertEquals("ABORTED", service.abort(absent).state());
+            scope.setRollbackOnly();
+        });
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM showtime_booking_controls WHERE showtime_id=3", Integer.class));
+        var aborted = tx.execute(scope -> service.abort(absent));
+        assertEquals("CO_SAFE_ABORTED", aborted.result().path("reasonCode").asString());
+        assertEquals(aborted, tx.execute(scope -> service.allocate(absent)));
+        assertEquals(aborted, tx.execute(scope -> service.abort(absent)));
+        assertEquals("BK_STALE_FENCING_TOKEN", assertThrows(BookingCreateCutoff.Conflict.class,
+                () -> tx.execute(scope -> service.abort(command(UUID.randomUUID(), 3, 3, start, 1)))).getMessage());
+        assertEquals("BK_COORDINATION_BLOCK_CONFLICT", assertThrows(BookingCreateCutoff.Conflict.class,
+                () -> tx.execute(scope -> service.abort(command(UUID.randomUUID(), 3, 4, start, 1)))).getMessage());
+        assertEquals("BK_COORDINATION_CONTEXT_MISMATCH", assertThrows(BookingCreateCutoff.Conflict.class,
+                () -> tx.execute(scope -> service.abort(command(absent.operationId(), 3, 4, start, 2)))).getMessage());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM showtime_seats WHERE showtime_id=3", Integer.class));
+        var racing = command(UUID.randomUUID(), 4, 6, start, 1);
+        var gate = new CountDownLatch(1);
+        Callable<BookingCreateCutoff.Terminal> request = () -> {
+            assertTrue(gate.await(5, TimeUnit.SECONDS));
+            try {
+                return tx.execute(scope -> service.abort(racing));
+            } catch (DuplicateKeyException collision) {
+                return tx.execute(scope -> service.reconcileInsertRace(racing));
+            }
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(request);
+            var second = pool.submit(request);
+            gate.countDown();
+            assertEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+        }
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM booking_coordination_operations WHERE showtime_id=4", Integer.class));
+
+        tx.executeWithoutResult(scope -> new InventoryInitialization(jdbc).initialize(
+                new InventoryInitialization.Snapshot(5, 7, 1, start, start.plusMinutes(90), 1, 1,
+                        List.of(new InventoryInitialization.Seat(51, 1, 1, "A1")))));
+        long raceSeat = jdbc.queryForObject("SELECT id FROM showtime_seats WHERE showtime_id=5", Long.class);
+        var competing = new BookingCreateCutoff.Admission(UUID.randomUUID(), 5, 7, 1, 1, List.of(raceSeat),
+                1, "Movie", 1, "Room", start, start.plusMinutes(90), 100);
+        var compete = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var execution = pool.submit(() -> {
+                assertTrue(compete.await(5, TimeUnit.SECONDS));
+                return tx.execute(scope -> service.allocate(competing));
+            });
+            var abortion = pool.submit(() -> {
+                assertTrue(compete.await(5, TimeUnit.SECONDS));
+                return tx.execute(scope -> service.abort(competing));
+            });
+            compete.countDown();
+            var winner = execution.get(10, TimeUnit.SECONDS);
+            assertEquals(winner, abortion.get(10, TimeUnit.SECONDS));
+            assertTrue(List.of("ABORTED", "COMPLETED").contains(winner.state()));
+            boolean createdOrder = "COMPLETED".equals(winner.state());
+            assertEquals(createdOrder ? 1 : 0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM booking_orders WHERE showtime_id=5", Integer.class));
+            assertEquals(createdOrder ? "HELD" : "AVAILABLE", jdbc.queryForObject(
+                    "SELECT status FROM showtime_seats WHERE id=?", String.class, raceSeat));
+        }
     }
 
     @Test

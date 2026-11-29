@@ -38,7 +38,8 @@ public class BookingInternalSecurity {
         var paths = PathPatternRequestMatcher.withDefaults();
         return http.securityMatchers(matchers -> matchers.requestMatchers(
                 paths.matcher(GET, "/internal/v1/coordination-operations/{operationId}"),
-                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/booking-operations")))
+                paths.matcher(POST, "/internal/v1/showtimes/{showtimeId}/booking-operations"),
+                paths.matcher(POST, "/internal/v1/coordination-operations/{operationId}/abort")))
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

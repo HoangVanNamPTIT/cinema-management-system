@@ -53,6 +53,12 @@ class CreateBookingRecovery {
     private boolean observe(Pending item, long deadline) {
         var identity = new BookingCreateRemote.Identity(item.id(), item.showtime(), item.version(), item.fence());
         var outcome = remote.query(URI.create(origin), identity, deadline);
+        if (outcome.absent()) {
+            var business = completion.requestAbort(identity);
+            if (business != null) {
+                outcome = remote.abort(URI.create(origin), identity, business, deadline);
+            }
+        }
         return completion.complete(item.id(), item.showtime(), item.version(), item.fence(),
                 outcome.state(), outcome.result());
     }

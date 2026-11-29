@@ -7519,7 +7519,7 @@ paths:
       operationId: getCoordinationOperation
       summary: getCoordinationOperation
       description: 'Booking service scope; 404 observation only; external ownership enforced by Booking. Canonical terminal
-        result is historical; 404 is observation, not proof of nonacceptance. Preserve approved baseline and outstanding blockers;
+        result is historical; 404 is observation, not proof of nonacceptance. FIX-DEC16 reconciles CREATE through WRK03 and releases the guard only on matched durable terminal evidence. Preserve approved baseline and outstanding blockers;
         see 6.5.md.
 
 

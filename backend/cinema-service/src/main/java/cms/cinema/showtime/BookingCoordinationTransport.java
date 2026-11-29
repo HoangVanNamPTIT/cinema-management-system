@@ -42,6 +42,11 @@ class BookingCoordinationTransport {
                 "GET", null, correlation, deadline, 1000);
     }
 
+    Reply abort(URI origin, UUID operationId, String json, long deadline) {
+        return exchange(origin.resolve("/internal/v1/coordination-operations/" + operationId + "/abort"),
+                "POST", json, UUID.randomUUID(), deadline, 1000);
+    }
+
     private Reply exchange(URI endpoint, String method, String json, UUID correlation, long deadline, int cap) {
         return exchange(endpoint, method, json, correlation, deadline, cap, credentials.cinemaToBooking(), 16_384);
     }

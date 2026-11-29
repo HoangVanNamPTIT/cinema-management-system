@@ -29,17 +29,40 @@ class BookingCreateCutoff {
     // the operation undecided; the caller must not interpret it as accepted or rejected.
     @Transactional(isolation = Isolation.READ_COMMITTED)
     Terminal rejectIfPastCutoff(Admission command) {
-        return decide(command, false);
+        return decide(command, false, false);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     Terminal allocate(Admission command) {
-        return decide(command, true);
+        return decide(command, true, false);
     }
 
-    private Terminal decide(Admission command, boolean allocate) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    Terminal abort(Admission command) {
+        return decide(command, false, true);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    Terminal reconcileInsertRace(Admission command) {
+        lock(command.showtimeId());
+        var terminal = existing(command, context(command));
+        if (terminal == null) {
+            throw new Conflict("BK_COORDINATION_BLOCK_CONFLICT");
+        }
+        return terminal;
+    }
+
+    private Terminal decide(Admission command, boolean allocate, boolean abort) {
         String context = context(command);
         var control = lock(command.showtimeId());
+        var terminal = existing(command, context);
+        if (terminal != null) {
+            return terminal;
+        }
+        return decideNew(command, allocate, abort, context, control);
+    }
+
+    private Terminal existing(Admission command, String context) {
         var previous = jdbc.query("""
                 SELECT showtime_id,operation_type,schedule_version,fencing_token,operation_state,operation_context,terminal_result
                 FROM booking_coordination_operations WHERE operation_id=? FOR UPDATE
@@ -59,9 +82,13 @@ class BookingCreateCutoff {
             throw new Conflict("BK_COORDINATION_INVALID_STATE");
         }
 
+        return null;
+    }
+
+    private Terminal decideNew(Admission command, boolean allocate, boolean abort, String context, Control control) {
         boolean controlAbsent = control == null;
         if (controlAbsent) {
-            if (beforeCutoff(clock(), command.start())) {
+            if (!abort && beforeCutoff(clock(), command.start())) {
                 return null;
             }
             jdbc.update("""
@@ -73,8 +100,11 @@ class BookingCreateCutoff {
         if (command.fence() < control.watermark()) {
             throw new Conflict("BK_STALE_FENCING_TOKEN");
         }
-        if (!"OPEN".equals(control.state()) || command.fence() == control.watermark()) {
+        if (command.fence() == control.watermark()) {
             throw new Conflict("BK_COORDINATION_BLOCK_CONFLICT");
+        }
+        if (!"OPEN".equals(control.state())) {
+            throw new Conflict(abort ? "BK_COORDINATION_ABORT_NOT_ALLOWED" : "BK_COORDINATION_BLOCK_CONFLICT");
         }
         if (control.version() != command.version() || (control.start() != null && !control.start().equals(command.start()))) {
             throw new Conflict("BK_COORDINATION_CONTEXT_MISMATCH");
@@ -88,10 +118,10 @@ class BookingCreateCutoff {
                         row.getInt(4), row.getInt(5), row.getString(6))) : List.of();
         // Sample the database clock after the final seat and control locks.
         LocalDateTime decisionTime = clock();
-        String outcome = "REJECTED";
+        String outcome = abort ? "ABORTED" : "REJECTED";
         String error = "BK_SHOWTIME_NOT_ELIGIBLE";
         Long orderId = null;
-        if (beforeCutoff(decisionTime, command.start())) {
+        if (!abort && beforeCutoff(decisionTime, command.start())) {
             if (controlAbsent) {
                 throw new Conflict("BK_COORDINATION_INVALID_STATE");
             }
@@ -110,7 +140,8 @@ class BookingCreateCutoff {
                 outcome = "COMPLETED";
             }
         }
-        String result = json.writeValueAsString(orderId == null
+        String result = json.writeValueAsString(abort ? Map.of("resultType", "ABORTED", "reasonCode", "CO_SAFE_ABORTED")
+                : orderId == null
                 ? Map.of("resultType", "REJECTED", "errorCode", error)
                 : Map.of("resultType", "BOOKING_CREATED", "orderId", orderId));
         jdbc.update("""

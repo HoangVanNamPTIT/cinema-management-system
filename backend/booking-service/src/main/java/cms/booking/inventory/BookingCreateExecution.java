@@ -11,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.UUID;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.TransactionException;
@@ -22,29 +23,66 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @RestController
 class BookingCreateExecution {
     private final BookingCreateCutoff booking;
     private final BookingHttpProblems problems;
+    private final JsonMapper json;
 
-    BookingCreateExecution(BookingCreateCutoff booking, BookingHttpProblems problems) {
+    BookingCreateExecution(BookingCreateCutoff booking, BookingHttpProblems problems, JsonMapper json) {
         this.booking = booking;
         this.problems = problems;
+        this.json = json;
     }
 
     @PostMapping(path = "/internal/v1/showtimes/{showtimeId}/booking-operations", consumes = "application/json")
     ResponseEntity<BookingCoordinationStatus.Status> execute(@PathVariable("showtimeId") long showtime,
             @RequestBody JsonNode payload, HttpServletRequest request) {
         var command = parse(showtime, payload);
+        return respond(command, request, false);
+    }
+
+    @PostMapping(path = "/internal/v1/coordination-operations/{operationId}/abort", consumes = "application/json")
+    ResponseEntity<BookingCoordinationStatus.Status> abort(@PathVariable("operationId") String operation,
+            @RequestBody JsonNode payload, HttpServletRequest request) {
+        var context = payload.path("businessContext");
+        if (!payload.isObject() || payload.size() != 5 || !context.isObject()
+                || !payload.path("operationType").isString()) {
+            throw invalid();
+        }
+        if (!"CREATE_BOOKING".equals(payload.path("operationType").asString())) {
+            throw new Rejected(409, "BK_COORDINATION_ABORT_NOT_ALLOWED");
+        }
+        if (context.size() != 3) {
+            throw invalid();
+        }
+        var command = json.createObjectNode().put("operationId", operation);
+        for (String field : java.util.List.of("scheduleVersion", "fencingToken")) {
+            command.set(field, payload.path(field));
+        }
+        for (String field : java.util.List.of("userId", "showtimeSeatIds", "scheduleSnapshot")) {
+            command.set(field, context.path(field));
+        }
+        return respond(parse(number(payload.path("showtimeId")), command), request, true);
+    }
+
+    private ResponseEntity<BookingCoordinationStatus.Status> respond(BookingCreateCutoff.Admission command,
+            HttpServletRequest request, boolean abort) {
         if (!(request.getAttribute(BookingInternalSecurity.DEADLINE) instanceof Long deadline)
                 || deadline - System.nanoTime() <= 0) {
             throw new Rejected(503, "SYS_DEPENDENCY_UNAVAILABLE");
         }
-        var terminal = booking.allocate(command);
+        BookingCreateCutoff.Terminal terminal;
+        try {
+            terminal = abort ? booking.abort(command) : booking.allocate(command);
+        } catch (DuplicateKeyException race) {
+            terminal = booking.reconcileInsertRace(command);
+        }
         return ResponseEntity.ok().header("X-Correlation-ID", problems.correlationId(request)).body(
                 new BookingCoordinationStatus.Status(command.operationId().toString(), command.version(),
-                        command.fence(), showtime, "CREATE_BOOKING", terminal.state(), null, terminal.result()));
+                        command.fence(), command.showtimeId(), "CREATE_BOOKING", terminal.state(), null, terminal.result()));
     }
 
     private static BookingCreateCutoff.Admission parse(long showtime, JsonNode body) {
