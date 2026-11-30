@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { readAdminMovies, readRooms } from '../api/adminCatalog';
 import { mutateShowtime, readShowtimes, showtimeFailure } from '../api/adminShowtimes';
 import type { Action, Filters, Schedule, Showtime } from '../api/adminShowtimes';
@@ -144,6 +145,8 @@ function AdminSchedule({ owner, token }: { owner: string; token: string }) {
             <strong>{row.movieTitle} · {row.roomName} · #{id}</strong>
             <span>{local.format(new Date(row.startTime))} – {local.format(new Date(row.endTime))} · {vnd.format(row.ticketPrice)}</span>
             <span>{states[row.status]} · Version {String(row.scheduleVersion)}{guards[row.coordinationStatus] ? ` · ${guards[row.coordinationStatus]}` : ''}</span>
+            {(row.status === 'CANCELLED' || row.coordinationStatus === 'CANCEL_IN_PROGRESS') &&
+              <Link to={`/admin/showtimes/${id}/confirmed-orders`}>Confirmed orders</Link>}
             {row.status !== 'CANCELLED' && <div className={styles.actions}>
               <button disabled={!eligible || !references.result?.value} onClick={() => { setConfirm(undefined); setEditing(row); }}>Edit</button>
               {row.status === 'DRAFT' && <button disabled={!eligible} onClick={() => { setEditing(undefined); setConfirm({ row, action: 'publish' }); }}>Publish</button>}

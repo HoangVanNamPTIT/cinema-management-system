@@ -16,18 +16,18 @@ export type MovieInput = {
 
 export const adminHeaders = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-async function read<T>(path: string, token: string, signal: AbortSignal, params?: object) {
+export async function readAdmin<T>(path: string, token: string, signal: AbortSignal, params?: object) {
   return (await bookingApi.get<T>('/admin/' + path, { headers: adminHeaders(token), params, signal })).data;
 }
 
 export const readAdminMovies = (token: string, keyword: string, page: number, signal: AbortSignal) =>
-  read<{ content: AdminMovie[]; totalPages: number }>('movies', token, signal, { keyword, page });
+  readAdmin<{ content: AdminMovie[]; totalPages: number }>('movies', token, signal, { keyword, page });
 export const readAdminMovie = (token: string, id: string, signal: AbortSignal) =>
-  read<AdminMovie>(`movies/${id}`, token, signal);
-export const readGenres = (token: string, signal: AbortSignal) => read<Genre[]>('genres', token, signal);
-export const readRooms = (token: string, signal: AbortSignal) => read<Room[]>('rooms', token, signal);
+  readAdmin<AdminMovie>(`movies/${id}`, token, signal);
+export const readGenres = (token: string, signal: AbortSignal) => readAdmin<Genre[]>('genres', token, signal);
+export const readRooms = (token: string, signal: AbortSignal) => readAdmin<Room[]>('rooms', token, signal);
 export const readRoomLayout = (token: string, id: string, signal: AbortSignal) =>
-  read<Layout>(`rooms/${id}/seats`, token, signal);
+  readAdmin<Layout>(`rooms/${id}/seats`, token, signal);
 
 export async function writeCatalog(token: string, method: 'post' | 'put' | 'delete', path: string, data?: unknown) {
   await bookingApi.request({
