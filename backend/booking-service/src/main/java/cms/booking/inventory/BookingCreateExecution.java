@@ -31,12 +31,15 @@ class BookingCreateExecution {
     private final CreateDatabaseDeadline database;
     private final BookingHttpProblems problems;
     private final JsonMapper json;
+    private final BookingMutationBlock mutation;
 
-    BookingCreateExecution(BookingCreateCutoff booking, CreateDatabaseDeadline database, BookingHttpProblems problems, JsonMapper json) {
+    BookingCreateExecution(BookingCreateCutoff booking, CreateDatabaseDeadline database, BookingHttpProblems problems,
+            JsonMapper json, BookingMutationBlock mutation) {
         this.booking = booking;
         this.database = database;
         this.problems = problems;
         this.json = json;
+        this.mutation = mutation;
     }
 
     @PostMapping(path = "/internal/v1/showtimes/{showtimeId}/booking-operations", consumes = "application/json")
@@ -54,7 +57,30 @@ class BookingCreateExecution {
                 || !payload.path("operationType").isString()) {
             throw invalid();
         }
-        if (!"CREATE_BOOKING".equals(payload.path("operationType").asString())) {
+        String type = payload.path("operationType").asString();
+        if ("UPDATE_SHOWTIME".equals(type)) {
+            BookingMutationBlock.Command command;
+            try {
+                var id = UUID.fromString(operation);
+                if (!id.toString().equals(operation) || context.size() != 1) {
+                    throw invalid();
+                }
+                command = new BookingMutationBlock.Command(id, number(payload.path("showtimeId")),
+                        number(payload.path("scheduleVersion")), number(payload.path("fencingToken")),
+                        number(context.path("targetScheduleVersion")));
+            } catch (IllegalArgumentException malformed) {
+                throw invalid();
+            }
+            if (!(request.getAttribute(BookingInternalSecurity.DEADLINE) instanceof Long deadline)
+                    || deadline - System.nanoTime() <= 0) {
+                throw new Rejected(503, "SYS_DEPENDENCY_UNAVAILABLE");
+            }
+            var result = mutation.abort(command, deadline);
+            return ResponseEntity.ok().header("X-Correlation-ID", problems.correlationId(request)).body(
+                    new BookingCoordinationStatus.Status(operation, command.base(), command.fence(),
+                            command.showtime(), type, result.state(), null, result.result()));
+        }
+        if (!"CREATE_BOOKING".equals(type)) {
             throw new Rejected(409, "BK_COORDINATION_ABORT_NOT_ALLOWED");
         }
         if (context.size() != 3) {

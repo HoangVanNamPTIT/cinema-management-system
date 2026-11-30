@@ -34,6 +34,12 @@ class AdminShowtimeController {
 
     @PostMapping(path = "/api/v1/admin/showtimes", consumes = "application/json")
     ResponseEntity<AdminShowtimeQuery.Item> create(@RequestBody JsonNode body, HttpServletRequest request) {
+        var input = scheduleInput(body);
+        return ResponseEntity.status(201).header("X-Correlation-ID", problems.correlationId(request))
+                .body(drafts.create(input.movie(), input.room(), input.start(), input.price()));
+    }
+
+    static ScheduleInput scheduleInput(JsonNode body) {
         CinemaInput.requireFieldCount(body, 4);
         long movie = positive(body.path("movieId"));
         long room = positive(body.path("roomId"));
@@ -48,9 +54,10 @@ class AdminShowtimeController {
         } catch (DateTimeParseException invalid) {
             throw CinemaInput.invalid();
         }
-        return ResponseEntity.status(201).header("X-Correlation-ID", problems.correlationId(request))
-                .body(drafts.create(movie, room, time, price));
+        return new ScheduleInput(movie, room, time, price);
     }
+
+    record ScheduleInput(long movie, long room, LocalDateTime start, long price) {}
 
     private static long positive(JsonNode value) {
         if (!value.isIntegralNumber() || !value.canConvertToLong() || value.asLong() < 1) {

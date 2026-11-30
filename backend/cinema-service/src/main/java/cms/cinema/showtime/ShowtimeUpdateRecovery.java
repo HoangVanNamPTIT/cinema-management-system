@@ -57,7 +57,7 @@ class ShowtimeUpdateRecovery {
             var work = updates.current(id, deadline);
             try {
                 if (work != null) {
-                    advance(work, deadline);
+                    advance(work, false, true, deadline);
                 }
             } catch (DataAccessException | TransactionException | CinemaRequestException guarded) {
                 // Revalidation and transaction failures retain the operation and guard.
@@ -74,26 +74,58 @@ class ShowtimeUpdateRecovery {
         }
     }
 
-    private void advance(ShowtimeUpdateTransaction.Work work, long deadline) {
+    boolean configured() {
+        return !origin.isBlank();
+    }
+
+    boolean observePublic(UUID operation, boolean firstDispatch, long deadline) {
+        var work = updates.current(operation, deadline);
+        if (work == null) {
+            return false;
+        }
+        return advance(work, firstDispatch, false, deadline);
+    }
+
+    private boolean advance(ShowtimeUpdateTransaction.Work work, boolean firstDispatch, boolean allowResend,
+            long deadline) {
         var id = work.admission();
+        if (!work.abortIntent().isNull()) {
+            return "BLOCK_ESTABLISHED".equals(work.state()) && work.abortIntent().isObject()
+                    && abort(id, deadline);
+        }
         if ("BLOCK_ESTABLISHED".equals(work.state())) {
-            updates.commit(id, deadline);
-            return;
+            try {
+                updates.commit(id, deadline);
+                return true;
+            } catch (ShowtimeUpdateTransaction.TargetChanged changed) {
+                updates.requestAbort(id, null, deadline);
+                return abort(id, deadline);
+            } catch (CinemaRequestException rejected) {
+                String cause = rejected.getMessage();
+                if (!ShowtimeUpdateTransaction.ABORT_CAUSES.containsKey(cause)) {
+                    throw rejected;
+                }
+                updates.requestAbort(id, cause, deadline);
+                return abort(id, deadline);
+            }
         }
         boolean actual = id.target() != id.base();
         boolean committed = "LOCAL_COMMITTED".equals(work.state());
         if (committed && (actual ? !validPayload(work) : !work.synchronization().isMissingNode())) {
-            return;
+            return false;
         }
         URI target = URI.create(origin);
-        var observed = call(id, () -> transport.query(target, id.id(), UUID.randomUUID(), deadline), false);
-        var body = decode(observed);
         var command = json.createObjectNode().put("operationId", id.id().toString())
                 .put("scheduleVersion", id.base()).put("fencingToken", id.fence()).put("targetScheduleVersion", id.target());
+        var observed = firstDispatch && !committed
+                ? call(id, () -> transport.mutation(target, id.showtime(), "mutation-blocks",
+                        command.toString(), deadline), false)
+                : call(id, () -> transport.query(target, id.id(), UUID.randomUUID(), deadline), false);
+        var body = decode(observed);
         if (!committed) {
-            if (observed.status() == 404) {
+            if (allowResend && observed.status() == 404) {
                 if (!work.equals(updates.current(id.id(), deadline))) {
-                    return;
+                    return false;
                 }
                 observed = call(id, () -> transport.mutation(target, id.showtime(), "mutation-blocks",
                         command.toString(), deadline), false);
@@ -102,21 +134,22 @@ class ShowtimeUpdateRecovery {
             if (observed.status() == 200) {
                 if ("BLOCK_ESTABLISHED".equals(body.path("operationState").asString())) {
                     updates.recordBookingBlock(id, deadline);
+                    return true;
                 } else if ("REJECTED".equals(body.path("operationState").asString())) {
                     updates.finish(id, true, body.path("result"), deadline);
                 }
             }
-            return;
+            return false;
         }
         if (observed.status() != 200) {
-            return;
+            return false;
         }
         if (completed(id, body)) {
             updates.finish(id, false, body.path("result"), deadline);
-            return;
+            return true;
         }
         if (!"BLOCK_ESTABLISHED".equals(body.path("operationState").asString())) {
-            return;
+            return false;
         }
         if (actual) {
             var sync = command.deepCopy();
@@ -124,7 +157,7 @@ class ShowtimeUpdateRecovery {
             sync.set("roomLayout", work.synchronization().path("roomLayout"));
             var sent = call(id, () -> transport.mutation(target, id.showtime(), "schedule-sync", sync.toString(), deadline), true);
             if (sent.status() != 200) {
-                return;
+                return false;
             }
         }
         var completion = call(id, () -> transport.mutation(target, id.showtime(), "mutation-completion",
@@ -132,7 +165,34 @@ class ShowtimeUpdateRecovery {
         var result = decode(completion);
         if (completion.status() == 200 && completed(id, result)) {
             updates.finish(id, false, result.path("result"), deadline);
+            return true;
         }
+        return false;
+    }
+
+    private boolean abort(ShowtimeUpdateTransaction.Admission id, long deadline) {
+        var target = URI.create(origin);
+        var observed = call(id, () -> transport.query(target, id.id(), UUID.randomUUID(), deadline), false);
+        if (observed.status() != 200) {
+            return false;
+        }
+        var body = decode(observed);
+        if ("BLOCK_ESTABLISHED".equals(body.path("operationState").asString())) {
+            var command = json.createObjectNode().put("showtimeId", id.showtime())
+                    .put("operationType", "UPDATE_SHOWTIME").put("scheduleVersion", id.base())
+                    .put("fencingToken", id.fence());
+            command.putObject("businessContext").put("targetScheduleVersion", id.target());
+            var sent = call(id, () -> transport.abort(target, id.id(), command.toString(), deadline), false);
+            if (sent.status() != 200) {
+                return false;
+            }
+            body = decode(sent);
+        }
+        if (!"ABORTED".equals(body.path("operationState").asString())) {
+            return false;
+        }
+        updates.finishAbort(id, body.path("result"), deadline);
+        return true;
     }
 
     private static boolean validPayload(ShowtimeUpdateTransaction.Work work) {
@@ -175,6 +235,9 @@ class ShowtimeUpdateRecovery {
                 return switch (body.path("operationState").asString()) {
                     case "BLOCK_ESTABLISHED" -> body.path("result").isNull();
                     case "COMPLETED" -> completed(id, body);
+                    case "ABORTED" -> body.path("result").isObject() && body.path("result").size() == 2
+                            && "ABORTED".equals(body.path("result").path("resultType").asString())
+                            && "CO_SAFE_ABORTED".equals(body.path("result").path("reasonCode").asString());
                     case "REJECTED" -> body.path("result").isObject() && body.path("result").size() == 2
                             && "REJECTED".equals(body.path("result").path("resultType").asString())
                             && "BK_SHOWTIME_HAS_BOOKING_HISTORY".equals(body.path("result").path("errorCode").asString());
@@ -187,7 +250,8 @@ class ShowtimeUpdateRecovery {
             return switch (reply.status()) {
                 case 404 -> "BK_COORDINATION_OPERATION_NOT_FOUND".equals(body.path("code").asString());
                 case 409 -> java.util.Set.of("BK_COORDINATION_CONTEXT_MISMATCH", "BK_STALE_FENCING_TOKEN",
-                        "BK_COORDINATION_BLOCK_CONFLICT", "BK_COORDINATION_INVALID_STATE").contains(body.path("code").asString());
+                        "BK_COORDINATION_BLOCK_CONFLICT", "BK_COORDINATION_INVALID_STATE",
+                        "BK_COORDINATION_ABORT_NOT_ALLOWED").contains(body.path("code").asString());
                 default -> false;
             };
         });

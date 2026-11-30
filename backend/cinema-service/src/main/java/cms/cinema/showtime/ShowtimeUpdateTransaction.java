@@ -15,6 +15,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 class ShowtimeUpdateTransaction {
+    static final java.util.Map<String, Integer> ABORT_CAUSES = java.util.Map.of(
+            "CS_SHOWTIME_SCHEDULE_CONFLICT", 409, "CS_SHOWTIME_ALREADY_STARTED", 409,
+            "CS_SHOWTIME_INVALID_STATE", 409, "CS_SHOWTIME_INVALID_MOVIE_REFERENCE", 422,
+            "CS_SHOWTIME_INVALID_ROOM_REFERENCE", 422, "CS_SHOWTIME_START_TIME_INVALID", 422,
+            "CS_SHOWTIME_BEFORE_RELEASE_DATE", 422);
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final CreateDatabaseDeadline database;
@@ -26,6 +31,14 @@ class ShowtimeUpdateTransaction {
     }
 
     Admission admit(UUID id, long showtime, Target requested, long deadline) {
+        return admit(id, showtime, requested, deadline, false);
+    }
+
+    Admission admitPublic(UUID id, long showtime, Target requested, long deadline) {
+        return admit(id, showtime, requested, deadline, true);
+    }
+
+    private Admission admit(UUID id, long showtime, Target requested, long deadline, boolean join) {
         if (id == null || showtime < 1) {
             throw new IllegalArgumentException("Invalid update identity");
         }
@@ -41,6 +54,16 @@ class ShowtimeUpdateTransaction {
                     throw problem(409, "CS_COORDINATION_GUARD_BUSY");
                 }
                 return accepted;
+            }
+            if (join && "MUTATION_IN_PROGRESS".equals(schedule.guard()) && schedule.active() != null) {
+                // The showtime lock serializes concurrent admissions and protects the active pointer.
+                UUID active = UUID.fromString(schedule.active());
+                var work = activeUpdate(active);
+                if (work != null && work.admission().requested().equals(requested)
+                        && owns(schedule, work.admission(), "LOCAL_COMMITTED".equals(work.state())
+                                ? work.admission().target() : work.admission().base())) {
+                    return work.admission();
+                }
             }
             if (!"IDLE".equals(schedule.guard())) {
                 throw problem(409, "CS_COORDINATION_GUARD_BUSY");
@@ -103,7 +126,7 @@ class ShowtimeUpdateTransaction {
             var end = validate(admission.showtime(), schedule, target);
             boolean noOp = admission.target() == admission.base();
             if (!end.equals(admission.end()) || noOp != same(schedule, target, end)) {
-                throw problem(409, "CS_COORDINATION_CONTEXT_MISMATCH");
+                throw new TargetChanged();
             }
             var now = clock();
             var context = (tools.jackson.databind.node.ObjectNode) prior.context().deepCopy();
@@ -145,9 +168,55 @@ class ShowtimeUpdateTransaction {
                         AND guard_state='MUTATION_IN_PROGRESS' AND schedule_version=? AND fencing_token=?)
                     """, Boolean.class, admission.showtime(), id.toString(),
                     committed ? admission.target() : admission.base(), admission.fence()));
-            return matched && prior.abortIntent().isNull()
-                    ? new Work(admission, prior.state(), prior.context().path("synchronization")) : null;
+            return matched ? new Work(admission, prior.state(), prior.context().path("synchronization"),
+                    prior.abortIntent()) : null;
         });
+    }
+
+    void requestAbort(Admission admission, String cause, long deadline) {
+        database.execute(deadline, () -> {
+            if (!lockOwnedBase(admission)) {
+                throw problem(409, "CS_COORDINATION_GUARD_BUSY");
+            }
+            var prior = matched(admission);
+            if (!"BLOCK_ESTABLISHED".equals(prior.state())) {
+                throw problem(409, "CS_COORDINATION_GUARD_BUSY");
+            }
+            if (prior.abortIntent().isNull()) {
+                var intent = json.createObjectNode().put("requestedAt", utc(clock())).put("causeErrorCode", cause);
+                jdbc.update("""
+                        UPDATE coordination_operations SET operation_context=JSON_SET(operation_context,
+                            '$.controlMetadata.abortIntent',CAST(? AS JSON)),updated_at=UTC_TIMESTAMP(6) WHERE id=?
+                        """, intent.toString(), admission.id().toString());
+            }
+            return null;
+        });
+    }
+
+    void finishAbort(Admission admission, JsonNode result, long deadline) {
+        database.execute(deadline, () -> {
+            if (!lockOwnedBase(admission)) {
+                throw problem(409, "CS_COORDINATION_GUARD_BUSY");
+            }
+            var prior = matched(admission);
+            if (!"BLOCK_ESTABLISHED".equals(prior.state()) || !prior.abortIntent().isObject()) {
+                throw problem(409, "CS_COORDINATION_GUARD_BUSY");
+            }
+            jdbc.update("""
+                    UPDATE coordination_operations SET operation_state='ABORTED',terminal_result=?,
+                        completed_at=UTC_TIMESTAMP(6),updated_at=UTC_TIMESTAMP(6),next_recovery_at=NULL WHERE id=?
+                    """, result.toString(), admission.id().toString());
+            jdbc.update("UPDATE showtimes SET guard_state='IDLE',active_operation_id=NULL WHERE id=?", admission.showtime());
+            return null;
+        });
+    }
+
+    private boolean lockOwnedBase(Admission admission) {
+        return !jdbc.queryForList("""
+                SELECT id FROM showtimes WHERE id=? AND active_operation_id=? AND schedule_version=?
+                    AND fencing_token=? AND guard_state='MUTATION_IN_PROGRESS' FOR UPDATE
+                """, Long.class, admission.showtime(), admission.id().toString(),
+                admission.base(), admission.fence()).isEmpty();
     }
 
     void finish(Admission admission, boolean rejected, JsonNode result, long deadline) {
@@ -268,6 +337,15 @@ class ShowtimeUpdateTransaction {
         return stored;
     }
 
+    private Stored activeUpdate(UUID id) {
+        boolean update = Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM coordination_operations WHERE id=? AND owner_service='CINEMA'
+                    AND operation_type='UPDATE_SHOWTIME' AND operation_state IN
+                        ('IN_PROGRESS','BLOCK_ESTABLISHED','LOCAL_COMMITTED'))
+                """, Boolean.class, id.toString()));
+        return update ? stored(id) : null;
+    }
+
     private Stored stored(UUID id) {
         return stored(id, true);
     }
@@ -326,7 +404,8 @@ class ShowtimeUpdateTransaction {
         }
     }
     record Admission(UUID id, long showtime, long base, long fence, long target, Target requested, LocalDateTime end) {}
-    record Work(Admission admission, String state, JsonNode synchronization) {}
+    record Work(Admission admission, String state, JsonNode synchronization, JsonNode abortIntent) {}
+    static final class TargetChanged extends RuntimeException {}
     private record Stored(Admission admission, String state, JsonNode abortIntent, JsonNode context) {}
     private record Layout(int rows, int columns, String name) {}
     private record Keys(long movie, long room) {}

@@ -203,6 +203,36 @@ class BookingMutationBlock {
         });
     }
 
+    Outcome abort(Command command, long deadline) {
+        return database.execute(deadline, () -> {
+            var control = lock(command.showtime());
+            var prior = existing(command, control);
+            if (prior == null) {
+                throw conflict("BK_COORDINATION_ABORT_NOT_ALLOWED");
+            }
+            var result = prior.outcome();
+            if ("ABORTED".equals(result.state()) || "REJECTED".equals(result.state())
+                    || "COMPLETED".equals(result.state())) {
+                return result;
+            }
+            if (!"BLOCK_ESTABLISHED".equals(result.state()) || control.version() != command.base()
+                    || prior.context().size() != 1) {
+                throw conflict("BK_COORDINATION_ABORT_NOT_ALLOWED");
+            }
+            var now = clock();
+            var terminal = json.createObjectNode().put("resultType", "ABORTED").put("reasonCode", "CO_SAFE_ABORTED");
+            jdbc.update("""
+                    UPDATE showtime_booking_controls SET control_state='OPEN',active_operation_id=NULL,updated_at=?
+                    WHERE showtime_id=?
+                    """, now, command.showtime());
+            jdbc.update("""
+                    UPDATE booking_coordination_operations SET operation_state='ABORTED',terminal_result=?,
+                        completed_at=?,updated_at=? WHERE operation_id=?
+                    """, terminal.toString(), now, now, command.id().toString());
+            return new Outcome("ABORTED", terminal);
+        });
+    }
+
     private Stored existing(Command command, Control control) {
         return jdbc.query("""
                 SELECT showtime_id,operation_type,schedule_version,fencing_token,operation_state,
