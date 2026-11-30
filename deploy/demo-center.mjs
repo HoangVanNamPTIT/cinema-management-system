@@ -76,9 +76,11 @@ const scenarios = {
 };
 
 let active = false;
+const pageAliases = new Set(['/demo-center', '/demo-center/', '/index.html']);
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/center.js', ['center.js', 'text/javascript; charset=utf-8']],
+  ['/presentation.js', ['presentation.js', 'text/javascript; charset=utf-8']],
   ['/center.css', ['center.css', 'text/css; charset=utf-8']],
 ]);
 const server = createServer(async (req, res) => {
@@ -90,8 +92,17 @@ const server = createServer(async (req, res) => {
     res.end(JSON.stringify(body));
   }
   if (req.headers.host !== address) return json(403, { error: 'Use the local demo center URL.' });
-  if (req.method === 'GET' && staticFiles.has(req.url)) {
-    const [file, contentType] = staticFiles.get(req.url);
+  const readPath = req.url?.split('?', 1)[0];
+  if (req.method === 'GET' && pageAliases.has(readPath)) {
+    res.writeHead(308, { Location: '/' });
+    return res.end();
+  }
+  if (req.method === 'GET' && readPath === '/favicon.ico') {
+    res.writeHead(204);
+    return res.end();
+  }
+  if (req.method === 'GET' && staticFiles.has(readPath)) {
+    const [file, contentType] = staticFiles.get(readPath);
     res.writeHead(200, { 'Content-Type': contentType });
     return res.end(await readFile(new URL('demo-center/' + file, import.meta.url)));
   }

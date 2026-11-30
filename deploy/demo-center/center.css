@@ -22,3 +22,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; }
 dd { margin: 0; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #19161c; border-radius: 6px; padding: .8rem; }
+#scenarios button[aria-pressed='true'], #run { background: #ffbb8f; color: #231e25; border-color: #ffbb8f; font-weight: 650; }
+#notes { grid-template-columns: minmax(8rem, 12rem) 1fr; }
+#notes dt, #result dt { font-weight: 650; }
+#sources { overflow-wrap: anywhere; }
+@media (max-width: 36rem) {
+  #notes, #result dl { grid-template-columns: 1fr; }
+  dd { margin-bottom: .45rem; }
+}
