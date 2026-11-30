@@ -35,6 +35,13 @@ class CinemaSecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(access -> access
+                        .requestMatchers(request -> request.getLocalPort() == 8090
+                                && "127.0.0.1".equals(request.getLocalAddr())
+                                && "GET".equals(request.getMethod())
+                                && (request.getRequestURI().startsWith("/actuator/health/")
+                                    || request.getRequestURI().equals("/actuator/health")
+                                    || request.getRequestURI().equals("/actuator/metrics")
+                                    || request.getRequestURI().startsWith("/actuator/metrics/"))).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/movies", "/api/v1/movies/{movieId}",
                                 "/api/v1/showtimes").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/movies", "/api/v1/admin/movies/{movieId}",

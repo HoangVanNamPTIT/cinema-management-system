@@ -41,6 +41,9 @@ class GatewaySecurityConfiguration {
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .requestCache(ServerHttpSecurity.RequestCacheSpec::disable)
                 .authorizeExchange(access -> {
+                    access.matchers(exchange -> GatewayIngressFilter.localManagement(exchange)
+                            ? org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.match()
+                            : org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.notMatch()).permitAll();
                     for (var rule : GatewayRoutes.routes()) {
                         var path = access.pathMatchers(rule.method(), rule.path());
                         switch (rule.access()) {

@@ -35,6 +35,13 @@ class UserSecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(access -> access
+                        .requestMatchers(request -> request.getLocalPort() == 8090
+                                && "127.0.0.1".equals(request.getLocalAddr())
+                                && "GET".equals(request.getMethod())
+                                && (request.getRequestURI().startsWith("/actuator/health/")
+                                    || request.getRequestURI().equals("/actuator/health")
+                                    || request.getRequestURI().equals("/actuator/metrics")
+                                    || request.getRequestURI().startsWith("/actuator/metrics/"))).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/users").hasRole("ADMIN")

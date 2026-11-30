@@ -1,6 +1,7 @@
 **
 !deploy/
 !deploy/backend.Dockerfile
+!deploy/java-health.sh
 !deploy/frontend.Dockerfile
 !deploy/nginx/
 !deploy/nginx/default.conf

@@ -29,6 +29,9 @@ class GatewayIngressFilter implements WebFilter {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         var request = exchange.getRequest();
+        if (localManagement(exchange)) {
+            return chain.filter(exchange);
+        }
         String supplied = request.getHeaders().getFirst(CORRELATION_ID);
         String correlationId = supplied != null && UUID_PATTERN.matcher(supplied).matches()
                 ? supplied : UUID.randomUUID().toString();
@@ -50,6 +53,16 @@ class GatewayIngressFilter implements WebFilter {
             headers.set(CORRELATION_ID, correlationId);
         }).build();
         return chain.filter(exchange.mutate().request(sanitized).build());
+    }
+
+    static boolean localManagement(ServerWebExchange exchange) {
+        var request = exchange.getRequest();
+        var local = request.getLocalAddress();
+        String path = request.getPath().pathWithinApplication().value();
+        return local != null && local.getPort() == 8090 && local.getAddress().isLoopbackAddress()
+                && HttpMethod.GET.equals(request.getMethod())
+                && (path.equals("/actuator/health") || path.startsWith("/actuator/health/")
+                    || path.equals("/actuator/metrics") || path.startsWith("/actuator/metrics/"));
     }
 
     private record Match(HttpMethod method, PathPattern path) {
