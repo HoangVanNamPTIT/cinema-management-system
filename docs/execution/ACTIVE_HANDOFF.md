@@ -19,3 +19,7 @@ Owner approval in the current session authorizes REF-DEMO-01 (REF-01–06) at so
 ## REF-DEMO-02-R1
 
 Owner authorization at 847ed3ea250c371601219b8c003bd9a39c573992 and the controlled sources. WBS paused at 37/45. Scope: customer/admin action consistency, standalone local demo center and allowlisted scenarios, live breaker observation subject to observable runtime metrics, Vietnamese presentation guide, deployed browser verification. Files: frontend, deploy, demo guide/docs/evidence, active handoff/state and local temporary evidence. Implementation, targeted verification, demo-scoped Compose, builds, commit and push authorized. PR #2 stays draft. Preserve contracts, RBAC, persistent data, host MySQL, disabled showtime UPDATE and dependency/architecture baseline. No arbitrary command or secret exposure.
+
+## REF-DEMO-02-R2
+
+Owner authorizes the remaining live breaker demonstration at baseline bdcb2b0bcc8c87a3e865d567d868ce65bc248c50. R1 boundaries extend to targeted CB01?04 configuration, registry wiring and corresponding tests. Approved AM-07A-10 policies, classification, API, state ownership and security remain binding. Allow targeted build/test, demo Compose fault/recovery, browser, commit and push. Preserve persistent data, keep PR #2 draft, leave both sites running, WBS paused at 37/45.

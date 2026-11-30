@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { demonstrateBreaker } from './demo-breaker.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const address = '127.0.0.1:8099';
@@ -45,11 +46,11 @@ async function health() {
     return { service, state: row?.Health || row?.State || 'missing' };
   });
 }
-const metric = async (name, tag) => {
-  const route = '/actuator/metrics/resilience4j.circuitbreaker.' + name + '?tag=name:CB01&tag=' + tag;
+const metric = async (name, tag, statistic = 'VALUE') => {
+  const route = '/actuator/metrics/resilience4j.circuitbreaker.' + name + '?tag=name:CB01' + (tag ? '&tag=' + tag : '');
   const result = await compose(['exec', '-T', 'booking-service', 'bash', '/app/java-health.sh', route], undefined, 10_000);
   if (!result.ok) throw new Error('Metric unavailable');
-  return JSON.parse(result.stdout.slice(result.stdout.indexOf('{'))).measurements[0].value;
+  return JSON.parse(result.stdout.slice(result.stdout.indexOf('{'))).measurements.find(item => item.statistic === statistic).value;
 };
 
 const scenarios = {
@@ -64,20 +65,10 @@ const scenarios = {
   idempotency: ['Idempotency', 'First request returns 201; same key and payload return 200 and the original order', () => apiProbe('idempotency')],
   payment: ['Payment recovery', 'A successful payment response is dropped in Edge and the browser recovers a valid ticket', () => browserProbe('-RecoverPayment')],
   cancellation: ['Distributed cancellation', 'Cinema marks its fixture cancelled; Booking cancels the pending order; public showtime disappears', () => apiProbe('cancellation')],
-  breaker: ['Circuit Breaker', 'Runtime CB01 metrics record CLOSED -> OPEN -> HALF_OPEN -> CLOSED and rejected calls', async () => {
-    const state = await metric('state', 'state:closed');
-    const before = await metric('calls', 'kind:successful');
-    const probe = await apiProbe('inventory');
-    const after = await metric('calls', 'kind:successful');
-    return {
-      status: probe.ok && before === after ? 'BLOCKED' : 'FAIL',
-      actual: probe.ok && before === after
-        ? 'Booking served inventory, but the Actuator CB01 counter did not move. It measures a separate registry instance. No outage was started.'
-        : 'The baseline observability check did not match its prerequisites. Review the live breaker wiring before fault injection.',
-      evidence: [{ request: 'Private CB01 metric', closedGauge: state, successfulBefore: before, successfulAfter: after }, ...observations(probe.stdout)],
-    };
-  }],
+  breaker: ['Circuit Breaker', 'Runtime CB01 metrics record CLOSED -> OPEN -> HALF_OPEN -> CLOSED and rejected calls',
+    () => demonstrateBreaker({ compose, metric, health })],
   restore: ['Restore Compose services', 'All seven cms-demo services are healthy using the existing images and volume', async () => {
+    await compose(['unpause', 'cinema-service'], undefined, 5000);
     const result = await compose(['up', '-d', '--no-build', '--wait'], undefined, 180_000);
     const rows = await health();
     return { ...result, ok: result.ok && rows.every(row => row.state === 'healthy'), evidence: rows };
@@ -124,7 +115,8 @@ const server = createServer(async (req, res) => {
     const actual = result.actual ?? (result.ok ? 'All probe assertions and cleanup completed.' : result.failure);
     json(200, { id, title, expected, status, actual, startedAt, finishedAt: new Date().toISOString(),
       evidence: result.evidence ?? observations(result.stdout ?? '') });
-  } catch {
+  } catch (error) {
+    if (id === 'breaker') console.error('CB01 runner:', error.code ?? error.message);
     json(200, { id, title, expected, status: 'FAIL', actual: 'Probe or prerequisite unavailable.', startedAt, evidence: [] });
   } finally {
     active = false;

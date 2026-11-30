@@ -3,6 +3,7 @@ package cms.cinema.showtime;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Set;
@@ -17,15 +18,17 @@ import tools.jackson.databind.json.JsonMapper;
 class BookingCreateRemote {
     private final BookingCoordinationTransport transport;
     private final JsonMapper json;
-    private final CircuitBreaker circuit = CircuitBreaker.of("CB02", CircuitBreakerConfig.custom()
-            .slidingWindowSize(10).minimumNumberOfCalls(5).failureRateThreshold(50)
-            .waitDurationInOpenState(Duration.ofSeconds(10)).permittedNumberOfCallsInHalfOpenState(3)
-            .slowCallRateThreshold(100).slowCallDurationThreshold(Duration.ofMillis(800))
-            .ignoreExceptions(Ignored.class).build());
+    private final CircuitBreaker circuit;
 
-    BookingCreateRemote(BookingCoordinationTransport transport, JsonMapper json) {
+    BookingCreateRemote(BookingCoordinationTransport transport, JsonMapper json, CircuitBreakerRegistry registry) {
         this.transport = transport;
         this.json = json;
+        circuit = registry.circuitBreaker("CB02", CircuitBreakerConfig.custom()
+                .slidingWindowSize(10).minimumNumberOfCalls(5).failureRateThreshold(50)
+                .waitDurationInOpenState(Duration.ofSeconds(10)).permittedNumberOfCallsInHalfOpenState(3)
+                .automaticTransitionFromOpenToHalfOpenEnabled(true)
+                .slowCallRateThreshold(100).slowCallDurationThreshold(Duration.ofMillis(800))
+                .ignoreExceptions(Ignored.class).build());
     }
 
     Outcome dispatch(URI origin, CreateBookingAdmission.Admission admission, UUID correlation, long deadline) {

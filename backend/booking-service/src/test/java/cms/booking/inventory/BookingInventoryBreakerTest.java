@@ -1,5 +1,6 @@
 package cms.booking.inventory;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -50,13 +51,16 @@ class BookingInventoryBreakerTest {
                 var problems = mock(BookingHttpProblems.class);
                 var request = new MockHttpServletRequest();
                 org.mockito.Mockito.when(problems.correlationId(request)).thenReturn(UUID.randomUUID().toString());
+                var registry = CircuitBreakerRegistry.ofDefaults();
                 var controller = new BookingInventoryController(mock(InventoryInitialization.class), transport,
-                        mock(JdbcTemplate.class), JsonMapper.builder().build(), problems, new CinemaCircuit(),
+                        mock(JdbcTemplate.class), JsonMapper.builder().build(), problems, new CinemaCircuit(registry),
                         mock(CreateDatabaseDeadline.class), "http://127.0.0.1:" + server.getAddress().getPort());
                 for (int i = 0; i < 6; i++) {
                     assertCode(controller, request, "SYS_DEPENDENCY_UNAVAILABLE");
                 }
                 assertEquals(5, calls.get());
+                var breaker = registry.find("CB01").orElseThrow();
+                assertEquals(1, breaker.getMetrics().getNumberOfNotPermittedCalls());
                 Thread.sleep(10_100);
                 healthy.set(true);
                 for (int i = 0; i < 3; i++) {

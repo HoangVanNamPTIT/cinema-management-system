@@ -1,5 +1,6 @@
 package cms.booking.payment;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -20,7 +21,8 @@ class PaymentRemoteTest {
     private final PaymentRemote.Context context = new PaymentRemote.Context(
             UUID.randomUUID(), 1, 2, 100, "SUCCESS", Instant.parse("2026-11-28T00:00:00Z"));
     private final PaymentTransport transport = mock(PaymentTransport.class);
-    private final PaymentRemote remote = new PaymentRemote(transport, JsonMapper.builder().build());
+    private final CircuitBreakerRegistry registry = CircuitBreakerRegistry.ofDefaults();
+    private final PaymentRemote remote = new PaymentRemote(transport, JsonMapper.builder().build(), registry);
 
     @Test
     void ignoresAuthThenOpensExecuteWithoutOpeningQuery() {
@@ -35,11 +37,13 @@ class PaymentRemoteTest {
             assertEquals(PaymentRemote.Kind.INVALID_RESPONSE, execute());
         }
         assertEquals(PaymentRemote.Kind.CIRCUIT_OPEN, execute());
+        assertEquals(1, registry.find("CB03").orElseThrow().getMetrics().getNumberOfNotPermittedCalls());
         verify(transport, times(11)).execute(any(), any(), any(), anyLong());
 
         when(transport.query(any(), any(), any(), anyLong())).thenReturn(problem(404, "PS_TRANSACTION_NOT_FOUND"));
         assertEquals(PaymentRemote.Kind.NOT_FOUND, query(null));
         assertEquals(PaymentRemote.Kind.CONTEXT_MISMATCH, query(UUID.randomUUID()));
+        assertEquals(2, registry.find("CB04").orElseThrow().getMetrics().getNumberOfSuccessfulCalls());
     }
 
     @Test

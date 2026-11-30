@@ -1,5 +1,6 @@
 package cms.cinema.showtime;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -20,7 +21,8 @@ class BookingCreateRemoteTest {
     @Test
     void absentAndExhaustedBudgetNeverBecomeTerminalOrOpenTheCircuit() {
         var transport = mock(BookingCoordinationTransport.class);
-        var remote = new BookingCreateRemote(transport, JsonMapper.builder().build());
+        var registry = CircuitBreakerRegistry.ofDefaults();
+        var remote = new BookingCreateRemote(transport, JsonMapper.builder().build(), registry);
         var identity = new BookingCreateRemote.Identity(UUID.randomUUID(), 1, 7, 2);
         var origin = URI.create("http://127.0.0.1");
         when(transport.query(any(), any(), any(), anyLong())).thenReturn(
@@ -44,13 +46,15 @@ class BookingCreateRemoteTest {
             assertNull(result.result());
             assertTrue(result.absent());
         }
+        assertEquals(6, registry.find("CB02").orElseThrow().getMetrics().getNumberOfSuccessfulCalls());
         verify(transport, times(12)).query(any(), any(), any(), anyLong());
     }
 
     @Test
     void ignoresAuthenticationOpensOnWrongFenceThenRecovers() throws InterruptedException {
         var transport = mock(BookingCoordinationTransport.class);
-        var remote = new BookingCreateRemote(transport, JsonMapper.builder().build());
+        var registry = CircuitBreakerRegistry.ofDefaults();
+        var remote = new BookingCreateRemote(transport, JsonMapper.builder().build(), registry);
         var identity = new BookingCreateRemote.Identity(UUID.randomUUID(), 1, 7, 2);
         var origin = URI.create("http://127.0.0.1");
         when(transport.query(any(), any(), any(), anyLong())).thenReturn(

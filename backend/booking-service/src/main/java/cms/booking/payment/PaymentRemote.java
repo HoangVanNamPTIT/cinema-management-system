@@ -3,6 +3,7 @@ package cms.booking.payment;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,12 +17,14 @@ import tools.jackson.databind.json.JsonMapper;
 class PaymentRemote {
     private final PaymentTransport transport;
     private final JsonMapper json;
-    private final CircuitBreaker execute = breaker("CB03", 1500);
-    private final CircuitBreaker query = breaker("CB04", 800);
+    private final CircuitBreaker execute;
+    private final CircuitBreaker query;
 
-    PaymentRemote(PaymentTransport transport, JsonMapper json) {
+    PaymentRemote(PaymentTransport transport, JsonMapper json, CircuitBreakerRegistry registry) {
         this.transport = transport;
         this.json = json;
+        execute = breaker(registry, "CB03", 1500);
+        query = breaker(registry, "CB04", 800);
     }
 
     Observation execute(URI origin, Context context, UUID correlation, long deadline) {
@@ -153,11 +156,12 @@ class PaymentRemote {
         return new Observation(kind, null, null, null);
     }
 
-    private static CircuitBreaker breaker(String name, int slowMs) {
-        return CircuitBreaker.of(name, CircuitBreakerConfig.custom()
+    private static CircuitBreaker breaker(CircuitBreakerRegistry registry, String name, int slowMs) {
+        return registry.circuitBreaker(name, CircuitBreakerConfig.custom()
                 .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
                 .slidingWindowSize(10).minimumNumberOfCalls(5).failureRateThreshold(50)
                 .waitDurationInOpenState(Duration.ofSeconds(10)).permittedNumberOfCallsInHalfOpenState(3)
+                .automaticTransitionFromOpenToHalfOpenEnabled(true)
                 .slowCallRateThreshold(100).slowCallDurationThreshold(Duration.ofMillis(slowMs))
                 .ignoreException(error -> error instanceof RemoteFailure failure
                         && (failure.kind == Kind.AUTH_ERROR || failure.kind == Kind.BUDGET_EXHAUSTED))

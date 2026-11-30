@@ -336,3 +336,11 @@ SIC01 REF-DEMO-02-R1 enumerated scope; SIC02 clean 847ed3e and prior approved co
 ### REF-DEMO-02 checkpoint
 
 Implemented and browser-verified customer/admin action consistency and the standalone Technical Demo Center, with six successful technical scenarios and the restoration control. Live CB01 transitions and fail-fast metrics are Blocked: the registry meter remained unchanged across a successful protected Booking call. Backend observability wiring requires owner authorization outside REF-DEMO-02-R1. No outage induced. [Evidence](../evidence/demo/ref-demo-02.md). Result revision is this checkpoint's commit. Product and demo center running. Owner acceptance pending. WBS remains paused at 37/45.
+
+## REF-DEMO-02-R2 ? In Progress
+
+SIC01 remaining CB01?04 observability and CB01 live scenario; SIC02 clean bdcb2b0 plus AM-07A-10 and R1 measured evidence; SIC03 runtime registry identity, private Actuator metrics and unchanged failure policy; SIC04 baseline Compose and probes verified; SIC05 all four runtime instances are private duplicates, existing registries and metrics binder available; SIC06 no API/database/transaction changes; SIC07 private metrics, demo-scoped bounded fault and recovery; SIC08 targeted breaker tests, protected inventory and live metrics via browser; SIC09 owner-authorized backend breaker files/tests and R1 boundaries. SIC10 effective. No WBS execution.
+
+### REF-DEMO-02-R2 checkpoint
+
+CB01?04 runtime registry wiring implemented. Six targeted tests passed; live CB01 state sequence, fail-fast counters and Compose restoration passed through Edge. [Evidence](../evidence/demo/ref-demo-02-r2.md). Two runner recovery refinements resolved transient Docker health and a prior HALF_OPEN state. Demo and center running. Result revision is this checkpoint's commit. Owner acceptance pending. WBS remains paused at 37/45.
