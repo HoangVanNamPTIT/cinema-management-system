@@ -40,6 +40,10 @@ class GatewayIngressFilter implements WebFilter {
             return exchange.getResponse().setComplete();
         }
 
+        exchange.getResponse().beforeCommit(() -> {
+            exchange.getResponse().getHeaders().set(CORRELATION_ID, correlationId);
+            return Mono.empty();
+        });
         var sanitized = request.mutate().headers(headers -> {
             headers.remove("X-Service-Token");
             headers.remove("X-Workflow-Budget-Ms");

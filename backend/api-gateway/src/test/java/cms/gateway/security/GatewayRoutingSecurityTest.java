@@ -69,6 +69,7 @@ class GatewayRoutingSecurityTest {
             assertEquals(200, publicMovie.statusCode());
             assertTrue(publicMovie.body().startsWith("cinema:null:null:"));
             String correlation = publicMovie.headers().firstValue("X-Correlation-ID").orElseThrow();
+            assertEquals(List.of(correlation), publicMovie.headers().allValues("X-Correlation-ID"));
             assertTrue(publicMovie.body().endsWith(correlation));
             assertFalse(publicMovie.headers().firstValue("Set-Cookie").isPresent());
 
@@ -78,11 +79,18 @@ class GatewayRoutingSecurityTest {
             var confirmed = request(client, base, "GET", admin, token(signer, "ADMIN", 1800));
             assertEquals(200, confirmed.statusCode());
             assertTrue(confirmed.body().startsWith("booking:"));
-            assertEquals(404, request(client, base, "POST", admin, token(signer, "ADMIN", 1800)).statusCode());
+            assertEquals(1, confirmed.headers().allValues("X-Correlation-ID").size());
+            var deleteGenre = request(client, base, "DELETE", "/api/v1/admin/genres/42", token(signer, "ADMIN", 1800));
+            assertEquals(204, deleteGenre.statusCode());
+            assertEquals(1, deleteGenre.headers().allValues("X-Correlation-ID").size());
+            var unmapped = request(client, base, "POST", admin, token(signer, "ADMIN", 1800));
+            assertEquals(404, unmapped.statusCode());
+            assertEquals(1, unmapped.headers().allValues("X-Correlation-ID").size());
 
             var expired = request(client, base, "GET", "/api/v1/movies", token(signer, "CUSTOMER", -120));
             assertEquals(401, expired.statusCode());
             assertTrue(expired.body().contains("SYS_TOKEN_EXPIRED"));
+            assertEquals(1, expired.headers().allValues("X-Correlation-ID").size());
             var invalid = request(client, base, "GET", "/api/v1/movies", "Bearer invalid");
             assertEquals(401, invalid.statusCode());
             assertTrue(invalid.body().contains("SYS_INVALID_TOKEN"));
@@ -102,8 +110,17 @@ class GatewayRoutingSecurityTest {
         var upstream = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         upstream.createContext("/", exchange -> {
             var headers = exchange.getRequestHeaders();
+            String correlation = headers.getFirst("X-Correlation-ID");
+            if (correlation != null) {
+                exchange.getResponseHeaders().add("X-Correlation-ID", correlation);
+            }
+            if ("DELETE".equals(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(204, -1);
+                exchange.close();
+                return;
+            }
             byte[] content = (name + ":" + headers.getFirst("X-Service-Token") + ":"
-                    + headers.getFirst("X-Workflow-Budget-Ms") + ":" + headers.getFirst("X-Correlation-ID"))
+                    + headers.getFirst("X-Workflow-Budget-Ms") + ":" + correlation)
                     .getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, content.length);
             try (var output = exchange.getResponseBody()) {

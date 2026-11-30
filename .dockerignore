@@ -1,6 +1,16 @@
 **
 !deploy/
 !deploy/backend.Dockerfile
+!deploy/frontend.Dockerfile
+!deploy/nginx/
+!deploy/nginx/default.conf
+!frontend/
+!frontend/index.html
+!frontend/package*.json
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
 !backend/
 !backend/*/
 !backend/*/target/
