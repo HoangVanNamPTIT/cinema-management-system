@@ -1,4 +1,4 @@
-import { Button, ConfigProvider } from 'antd';
+import { ConfigProvider } from 'antd';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router';
@@ -11,27 +11,17 @@ import { BookingPage } from './booking/BookingPage';
 import { BookingAttempts } from './booking/attempts';
 import { PaymentPage } from './payment/PaymentPage';
 import { OrderPage, OrdersPage, ProfilePage } from './account/AccountPages';
+import { AdminPortal, adminSections } from './admin/AdminPortal';
 import './styles.css';
 
 function Protected({ admin, booking, children }: { admin?: boolean; booking?: boolean; children: ReactNode }) {
   const { session } = useSession();
   const { pathname } = useLocation();
   if (!session || session.expiresAt <= Date.now()) {
-    return <Navigate to="/login" replace state={booking ? { bookingPath: pathname } : undefined} />;
+    return <Navigate to="/login" replace state={booking || admin ? { bookingPath: pathname } : undefined} />;
   }
   if (admin && session.user.role !== 'ADMIN') return <Navigate to="/account" replace />;
   return children;
-}
-
-function Account({ admin }: { admin?: boolean }) {
-  const { session, setSession } = useSession();
-  return (
-    <section className="auth-card">
-      <h1>{admin ? 'Administration' : 'Your account'}</h1>
-      <p>Signed in as {session?.user.fullName}.</p>
-      <Button onClick={() => setSession(null)}>Sign out</Button>
-    </section>
-  );
 }
 
 function App() {
@@ -63,7 +53,11 @@ function App() {
           <Route path="/login" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="login" action="login" />} />
           <Route path="/register" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="register" action="register" />} />
           <Route path="/account" element={<Protected booking><ProfilePage /></Protected>} />
-          <Route path="/admin" element={<Protected admin><Account admin /></Protected>} />
+          <Route path="/admin" element={<Protected admin><AdminPortal /></Protected>}>
+            <Route index element={<h1>Administration</h1>} />
+            {adminSections.map(([path, title]) => <Route key={path} path={path} element={<h1>{title}</h1>} />)}
+            <Route path="*" element={<><h1>Page not found</h1><Link to="/admin">Administration home</Link></>} />
+          </Route>
           <Route path="*" element={<section className="auth-card"><h1>Page not found</h1><Link to={home}>Go home</Link></section>} />
         </Routes>
       </main>
