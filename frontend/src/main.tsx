@@ -12,6 +12,9 @@ import { BookingAttempts } from './booking/attempts';
 import { PaymentPage } from './payment/PaymentPage';
 import { OrderPage, OrdersPage, ProfilePage } from './account/AccountPages';
 import { AdminPortal, adminSections } from './admin/AdminPortal';
+import { MovieAdminEditor, MoviesAdmin } from './admin/MoviesAdmin';
+import { GenresAdmin } from './admin/GenresAdmin';
+import { RoomsAdmin } from './admin/RoomsAdmin';
 import './styles.css';
 
 function Protected({ admin, booking, children }: { admin?: boolean; booking?: boolean; children: ReactNode }) {
@@ -55,7 +58,12 @@ function App() {
           <Route path="/account" element={<Protected booking><ProfilePage /></Protected>} />
           <Route path="/admin" element={<Protected admin><AdminPortal /></Protected>}>
             <Route index element={<h1>Administration</h1>} />
-            {adminSections.map(([path, title]) => <Route key={path} path={path} element={<h1>{title}</h1>} />)}
+            <Route path="movies" element={<MoviesAdmin />} />
+            <Route path="movies/new" element={<MovieAdminEditor />} />
+            <Route path="movies/:movieId" element={<MovieAdminEditor />} />
+            <Route path="genres" element={<GenresAdmin />} />
+            <Route path="rooms" element={<RoomsAdmin />} />
+            {adminSections.slice(3).map(([path, title]) => <Route key={path} path={path} element={<h1>{title}</h1>} />)}
             <Route path="*" element={<><h1>Page not found</h1><Link to="/admin">Administration home</Link></>} />
           </Route>
           <Route path="*" element={<section className="auth-card"><h1>Page not found</h1><Link to={home}>Go home</Link></section>} />
