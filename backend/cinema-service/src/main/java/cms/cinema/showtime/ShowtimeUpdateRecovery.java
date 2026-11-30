@@ -248,7 +248,8 @@ class ShowtimeUpdateRecovery {
                 return false;
             }
             return switch (reply.status()) {
-                case 404 -> "BK_COORDINATION_OPERATION_NOT_FOUND".equals(body.path("code").asString());
+                case 404 -> CoordinationAbsence.valid(body, "BK_COORDINATION_OPERATION_NOT_FOUND",
+                        "/internal/v1/coordination-operations/" + id.id());
                 case 409 -> java.util.Set.of("BK_COORDINATION_CONTEXT_MISMATCH", "BK_STALE_FENCING_TOKEN",
                         "BK_COORDINATION_BLOCK_CONFLICT", "BK_COORDINATION_INVALID_STATE",
                         "BK_COORDINATION_ABORT_NOT_ALLOWED").contains(body.path("code").asString());
@@ -259,7 +260,10 @@ class ShowtimeUpdateRecovery {
 
     private JsonNode decode(BookingCoordinationTransport.Reply reply) {
         try {
-            return reply.failure() == null ? json.readTree(reply.body()) : null;
+            return reply.failure() == null ? (reply.status() == 404 ? json.reader()
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                    .readTree(reply.body()) : json.readTree(reply.body())) : null;
         } catch (JacksonException malformed) {
             return null;
         }

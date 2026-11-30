@@ -81,8 +81,7 @@ class ShowtimeCancellationRecovery {
                 reply -> operationReply(item, reply));
         var decoded = decode(observed);
         if ("IN_PROGRESS".equals(item.state())) {
-            if (observed.status() == 404 && decoded != null && decoded.path("status").asInt() == 404
-                    && "BK_COORDINATION_OPERATION_NOT_FOUND".equals(decoded.path("code").asString())) {
+            if (observed.status() == 404) {
                 var fresh = database.execute(deadline, () -> current(item.id(), false));
                 if (!item.equals(fresh)) {
                     return;
@@ -217,7 +216,8 @@ class ShowtimeCancellationRecovery {
         }
         return switch (reply.status()) {
             case 400 -> java.util.Set.of("SYS_INVALID_REQUEST", "SYS_VALIDATION_FAILED").contains(body.path("code").asString());
-            case 404 -> "BK_COORDINATION_OPERATION_NOT_FOUND".equals(body.path("code").asString());
+            case 404 -> CoordinationAbsence.valid(body, "BK_COORDINATION_OPERATION_NOT_FOUND",
+                    "/internal/v1/coordination-operations/" + item.id());
             case 409 -> java.util.Set.of("BK_COORDINATION_CONTEXT_MISMATCH", "BK_STALE_FENCING_TOKEN",
                     "BK_COORDINATION_BLOCK_CONFLICT", "BK_COORDINATION_INVALID_STATE").contains(body.path("code").asString());
             case 415 -> "SYS_UNSUPPORTED_MEDIA_TYPE".equals(body.path("code").asString());
@@ -312,7 +312,10 @@ class ShowtimeCancellationRecovery {
 
     private JsonNode decode(BookingCoordinationTransport.Reply reply) {
         try {
-            return reply.failure() == null ? json.readTree(reply.body()) : null;
+            return reply.failure() == null ? (reply.status() == 404 ? json.reader()
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                    .readTree(reply.body()) : json.readTree(reply.body())) : null;
         } catch (JacksonException malformed) {
             return null;
         }

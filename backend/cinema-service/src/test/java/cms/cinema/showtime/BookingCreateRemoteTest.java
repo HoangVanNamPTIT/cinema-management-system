@@ -1,7 +1,9 @@
 package cms.cinema.showtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -28,12 +30,21 @@ class BookingCreateRemoteTest {
         }
         when(transport.query(any(), any(), any(), anyLong())).thenReturn(new BookingCoordinationTransport.Reply(
                 404, "{\"status\":404,\"code\":\"BK_COORDINATION_OPERATION_NOT_FOUND\"}", null));
+        assertFalse(remote.query(origin, identity, BookingCoordinationTransport.workflowDeadline()).absent());
+        String problem = """
+                {"status":404,"code":"BK_COORDINATION_OPERATION_NOT_FOUND","type":"about:blank",
+                "title":"Not Found","detail":"Missing","instance":"/internal/v1/coordination-operations/%s",
+                "timestamp":"2026-11-30T01:00:00.123456Z","correlationId":"550e8400-e29b-41d4-a716-446655440000"}
+                """.formatted(identity.id());
+        when(transport.query(any(), any(), any(), anyLong())).thenReturn(
+                new BookingCoordinationTransport.Reply(404, problem, null));
         for (int i = 0; i < 6; i++) {
             var result = remote.query(origin, identity, BookingCoordinationTransport.workflowDeadline());
             assertNull(result.state());
             assertNull(result.result());
+            assertTrue(result.absent());
         }
-        verify(transport, times(11)).query(any(), any(), any(), anyLong());
+        verify(transport, times(12)).query(any(), any(), any(), anyLong());
     }
 
     @Test

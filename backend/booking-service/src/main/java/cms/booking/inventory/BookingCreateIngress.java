@@ -153,7 +153,8 @@ class BookingCreateIngress {
             }
             if (matchesProblem(body, status, code)
                     && ((status == 400 && ("SYS_INVALID_REQUEST".equals(code) || "SYS_VALIDATION_FAILED".equals(code)))
-                    || (!submit && status == 404 && "CS_COORDINATION_OPERATION_NOT_FOUND".equals(code))
+                    || (!submit && status == 404 && CoordinationAbsence.valid(body, "CS_COORDINATION_OPERATION_NOT_FOUND",
+                            "/internal/v1/coordination-operations/" + operation))
                     || (submit && (status == 404 || status == 409)
                     && CreateResponseMapping.beforeAdmission(code).status() == status)
                     || (submit && status == 415 && "SYS_UNSUPPORTED_MEDIA_TYPE".equals(code))
@@ -184,7 +185,10 @@ class BookingCreateIngress {
 
     private JsonNode decode(PaymentTransport.Reply reply) {
         try {
-            var value = reply.failure() == null ? json.readTree(reply.body()) : null;
+            var value = reply.failure() == null ? (reply.status() == 404 ? json.reader()
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                    .readTree(reply.body()) : json.readTree(reply.body())) : null;
             return value != null && value.isObject() ? value : json.createObjectNode();
         } catch (tools.jackson.core.JacksonException malformed) {
             return json.createObjectNode();

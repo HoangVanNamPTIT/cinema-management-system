@@ -95,9 +95,12 @@ class BookingCreateRemote {
             throw new InvalidRemote();
         }
         try {
-            var body = json.readTree(reply.body());
+            var body = reply.status() == 404 ? json.reader()
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(tools.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                    .readTree(reply.body()) : json.readTree(reply.body());
             if (reply.status() != 200) {
-                return problem(post, reply.status(), body);
+                return problem(identity.id(), post, reply.status(), body);
             }
             if (!identity.id().toString().equals(body.path("operationId").asString())
                     || !matches(body.path("showtimeId"), identity.showtime())
@@ -118,8 +121,8 @@ class BookingCreateRemote {
         }
     }
 
-    private static Outcome problem(boolean post, int status, JsonNode body) {
-        if (!matches(body.path("status"), status) || !body.path("code").isString()) {
+    private static Outcome problem(UUID operation, boolean post, int status, JsonNode body) {
+        if (body == null || !matches(body.path("status"), status) || !body.path("code").isString()) {
             throw new InvalidRemote();
         }
         String code = body.path("code").asString();
@@ -127,7 +130,8 @@ class BookingCreateRemote {
                 || (status == 403 && code.equals("SYS_ACCESS_DENIED"))) {
             throw new Ignored();
         }
-        if (!post && status == 404 && code.equals("BK_COORDINATION_OPERATION_NOT_FOUND")) {
+        if (!post && status == 404 && CoordinationAbsence.valid(body, "BK_COORDINATION_OPERATION_NOT_FOUND",
+                "/internal/v1/coordination-operations/" + operation)) {
             return new Outcome(null, null, true);
         }
         if ((status == 400 && Set.of("SYS_INVALID_REQUEST", "SYS_VALIDATION_FAILED").contains(code))

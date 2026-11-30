@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import cms.cinema.web.CinemaRequestException;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -17,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnabledIfEnvironmentVariable(named = "CMS_CINEMA_PROBE_DB_URL", matches = ".+")
 class ShowtimeUpdateTransactionMySqlTest {
     @Test
-    void preservesImmutableTargetAndRevalidatesUnderLocks() {
+    void preservesImmutableTargetAndRevalidatesUnderLocks() throws Exception {
         String url = System.getenv("CMS_CINEMA_PROBE_DB_URL");
         Flyway.configure().dataSource(url, "cms_cinema_migration",
                 System.getenv("CMS_CINEMA_FLYWAY_PASSWORD")).load().migrate();
@@ -83,6 +86,43 @@ class ShowtimeUpdateTransactionMySqlTest {
         assertEquals("40:7:MUTATION_IN_PROGRESS", jdbc.queryForObject("""
                 SELECT CONCAT(room_id,':',schedule_version,':',guard_state) FROM showtimes WHERE id=42
                 """, String.class));
+
+        for (int i = 0; i < 4; i++) {
+            long showtime = 44 + i;
+            var time = start.plusHours(6 + 2L * i);
+            seed(jdbc, showtime, 40, time);
+            var race = service.admit(UUID.randomUUID(), showtime,
+                    new ShowtimeUpdateTransaction.Target(40, 40, time, 110), deadline());
+            service.recordBookingBlock(race, deadline());
+            var ready = new CountDownLatch(2);
+            try (var pool = Executors.newFixedThreadPool(2)) {
+                var commit = pool.submit(contender(ready, () -> service.commit(race, deadline())));
+                var abort = pool.submit(contender(ready, () -> restarted.requestAbort(race, null, deadline())));
+                boolean committedFirst = commit.get(5, TimeUnit.SECONDS);
+                assertEquals(!committedFirst, abort.get(5, TimeUnit.SECONDS));
+                var work = service.current(race.id(), deadline());
+                assertEquals(committedFirst ? "LOCAL_COMMITTED" : "BLOCK_ESTABLISHED", work.state());
+                assertEquals(committedFirst, work.abortIntent().isNull());
+                assertEquals(committedFirst ? 8L : 7L, jdbc.queryForObject(
+                        "SELECT schedule_version FROM showtimes WHERE id=?", Long.class, showtime));
+            }
+        }
+    }
+
+    private static Callable<Boolean> contender(CountDownLatch ready, Runnable action) {
+        return () -> {
+            ready.countDown();
+            if (!ready.await(2, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Concurrent transaction did not start");
+            }
+            try {
+                action.run();
+                return true;
+            } catch (CinemaRequestException conflict) {
+                assertEquals("CS_COORDINATION_GUARD_BUSY", conflict.getMessage());
+                return false;
+            }
+        };
     }
 
     private static void seed(JdbcTemplate jdbc, long showtime, long room, LocalDateTime start) {
