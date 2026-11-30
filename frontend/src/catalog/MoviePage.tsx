@@ -72,7 +72,8 @@ function Showtimes({ movieId }: { movieId: string }) {
                   {' – '}<time dateTime={show.endTime}>{clock.format(new Date(show.endTime))}</time></strong>
                 <span>{show.roomName}</span>
                 <span>{price.format(show.ticketPrice)}</span>
-                <span>{show.bookingEligible ? 'Booking available' : 'Booking closed'}</span>
+                {show.bookingEligible ? <Link to={`/showtimes/${show.id}/seats`}>Choose seats</Link>
+                  : <span>Booking closed</span>}
               </li>
             ))}
           </ul>

@@ -1,16 +1,22 @@
 import { Button, ConfigProvider } from 'antd';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import { AuthPage } from './auth/AuthPage';
 import { SessionProvider, useSession } from './auth/session';
+import { requestedBookingPath } from './auth/useAuthForm';
 import { CatalogPage } from './catalog/CatalogPage';
 import { MoviePage } from './catalog/MoviePage';
+import { BookingPage } from './booking/BookingPage';
+import { BookingAttempts } from './booking/attempts';
 import './styles.css';
 
-function Protected({ admin, children }: { admin?: boolean; children: ReactNode }) {
+function Protected({ admin, booking, children }: { admin?: boolean; booking?: boolean; children: ReactNode }) {
   const { session } = useSession();
-  if (!session || session.expiresAt <= Date.now()) return <Navigate to="/login" replace />;
+  const { pathname } = useLocation();
+  if (!session || session.expiresAt <= Date.now()) {
+    return <Navigate to="/login" replace state={booking ? { bookingPath: pathname } : undefined} />;
+  }
   if (admin && session.user.role !== 'ADMIN') return <Navigate to="/account" replace />;
   return children;
 }
@@ -29,6 +35,7 @@ function Account({ admin }: { admin?: boolean }) {
 function App() {
   const { session } = useSession();
   const home = session ? (session.user.role === 'ADMIN' ? '/admin' : '/account') : '/login';
+  const afterAuth = requestedBookingPath(useLocation().state) ?? home;
   return (
     <>
       <header className="site-header">
@@ -43,8 +50,9 @@ function App() {
           <Route path="/" element={<Navigate to="/movies" replace />} />
           <Route path="/movies" element={<CatalogPage />} />
           <Route path="/movies/:movieId" element={<MoviePage />} />
-          <Route path="/login" element={session ? <Navigate to={home} replace /> : <AuthPage key="login" action="login" />} />
-          <Route path="/register" element={session ? <Navigate to={home} replace /> : <AuthPage key="register" action="register" />} />
+          <Route path="/showtimes/:showtimeId/seats" element={<Protected booking><BookingPage /></Protected>} />
+          <Route path="/login" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="login" action="login" />} />
+          <Route path="/register" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="register" action="register" />} />
           <Route path="/account" element={<Protected><Account /></Protected>} />
           <Route path="/admin" element={<Protected admin><Account admin /></Protected>} />
           <Route path="*" element={<section className="auth-card"><h1>Page not found</h1><Link to={home}>Go home</Link></section>} />
@@ -56,6 +64,6 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider theme={{ token: { colorPrimary: '#244842', borderRadius: 8 } }}>
-    <BrowserRouter><SessionProvider><App /></SessionProvider></BrowserRouter>
+    <BrowserRouter><SessionProvider><BookingAttempts><App /></BookingAttempts></SessionProvider></BrowserRouter>
   </ConfigProvider>,
 );

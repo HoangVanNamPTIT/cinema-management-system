@@ -1,11 +1,17 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { authError, register, signIn } from '../api/auth';
 import type { Registration } from '../api/auth';
 import { useSession } from './session';
 
+export function requestedBookingPath(state: unknown) {
+  const target = typeof state === 'object' && state !== null && 'bookingPath' in state ? state.bookingPath : undefined;
+  return typeof target === 'string' && /^\/showtimes\/[1-9]\d{0,18}\/seats$/.test(target) ? target : undefined;
+}
+
 export function useAuthForm(action: 'login' | 'register') {
   const navigate = useNavigate();
+  const bookingPath = requestedBookingPath(useLocation().state);
   const { setSession } = useSession();
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
@@ -20,11 +26,11 @@ export function useAuthForm(action: 'login' | 'register') {
       if (action === 'register') {
         const { email, password, fullName, phoneNumber } = values;
         await register({ email, password, fullName, ...(phoneNumber ? { phoneNumber } : {}) });
-        navigate('/login', { replace: true, state: { registered: true } });
+        navigate('/login', { replace: true, state: { registered: true, bookingPath } });
       } else {
         const session = await signIn({ email: values.email, password: values.password });
         setSession(session);
-        navigate(session.user.role === 'ADMIN' ? '/admin' : '/account', { replace: true });
+        navigate(bookingPath ?? (session.user.role === 'ADMIN' ? '/admin' : '/account'), { replace: true });
       }
     } catch (failure) {
       setError(authError(failure, action));

@@ -37,8 +37,8 @@ export function AuthPage({ action }: { action: 'login' | 'register' }) {
           {registration ? 'Create account' : 'Sign in'}
         </Button>
       </Form>
-      {pending ? null : registration ? <Link to="/login">Already have an account? Sign in</Link>
-        : <Link to="/register">Create an account</Link>}
+      {pending ? null : registration ? <Link to="/login" state={location.state}>Already have an account? Sign in</Link>
+        : <Link to="/register" state={location.state}>Create an account</Link>}
     </section>
   );
 }
