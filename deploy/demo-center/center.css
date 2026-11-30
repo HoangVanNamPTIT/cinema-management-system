@@ -1,0 +1,32 @@
+:root { color-scheme: dark; font: 16px/1.55 system-ui,sans-serif; color: #f5e8df; background: #171418; }
+body { margin: 0; }
+main { max-width: 66rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+header, .bar { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
+h2 { font-size: 1.3rem; }
+header p, #placeholder { color: #cdbfca; }
+a { color: #ffbb8f; }
+section { margin-top: 1.3rem; padding: clamp(.85rem, 3vw, 1.5rem); border: 1px solid #52424d; border-radius: 12px; background: #231e25; }
+button { font: inherit; color: inherit; background: #362934; border: 1px solid #866777; border-radius: 8px; padding: .5rem .8rem; cursor: pointer; }
+button:hover { background: #513649; }
+button:disabled { opacity: .6; cursor: wait; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #ffbb8f; outline-offset: 4px; }
+#services, #scenarios { display: flex; flex-wrap: wrap; gap: .6rem; padding: 0; margin: .8rem 0 0; }
+#services { list-style: none; }
+#services li, #result-status { padding: .25rem .65rem; border-radius: 6px; background: #47343d; }
+#services li[data-state="healthy"], #result-status[data-state="PASS"] { background: #225044; }
+#result-status[data-state="FAIL"] { background: #803f45; }
+#result-status[data-state="BLOCKED"] { background: #624822; }
+#result-status { margin-top: .8rem; font-weight: 650; width: fit-content; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; }
+dd { margin: 0; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #19161c; border-radius: 6px; padding: .8rem; }
+#scenarios button[aria-pressed='true'], #run { background: #ffbb8f; color: #231e25; border-color: #ffbb8f; font-weight: 650; }
+#notes { grid-template-columns: minmax(8rem, 12rem) 1fr; }
+#notes dt, #result dt { font-weight: 650; }
+#sources { overflow-wrap: anywhere; }
+@media (max-width: 36rem) {
+  #notes, #result dl { grid-template-columns: 1fr; }
+  dd { margin-bottom: .45rem; }
+}

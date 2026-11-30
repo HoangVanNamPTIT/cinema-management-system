@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${CMS_PAYMENT_DB_URL}
+    username: ${CMS_PAYMENT_DB_USERNAME:cms_payment_app}
+    password: ${CMS_PAYMENT_DB_PASSWORD}
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+  flyway:
+    url: ${CMS_PAYMENT_DB_URL}
+    user: ${CMS_PAYMENT_FLYWAY_USER:cms_payment_migration}
+    password: ${CMS_PAYMENT_FLYWAY_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+server:
+  port: 8084

@@ -751,7 +751,11 @@ components:
           minimum: 1
           maximum: 9223372036854775807
         userId: *id002
-        amount: *id002
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         simulationOutcome: &id004
           type: string
           enum:
@@ -772,7 +776,11 @@ components:
         paymentAttemptId: *id001
         orderId: *id002
         userId: *id002
-        amount: *id002
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         simulationOutcome: *id004
         bookingAcceptedAt: *id003
         transactionId: *id001
@@ -838,7 +846,11 @@ components:
       properties:
         id: *id001
         orderId: *id002
-        amount: *id002
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         status: *id005
         acceptedAt: *id003
         completedAt: &id006
@@ -872,7 +884,11 @@ components:
       properties:
         id: *id001
         orderId: *id002
-        amount: *id002
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 60000000
         status: *id005
         acceptedAt: *id003
         completedAt: *id006

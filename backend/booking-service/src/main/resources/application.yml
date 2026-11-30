@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: booking-service
+  datasource:
+    url: ${CMS_BOOKING_DB_URL}
+    username: ${CMS_BOOKING_DB_USERNAME:cms_booking_app}
+    password: ${CMS_BOOKING_DB_PASSWORD}
+    hikari:
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      connection-timeout: 1000
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 1
+  flyway:
+    url: ${CMS_BOOKING_DB_URL}
+    user: ${CMS_BOOKING_FLYWAY_USER:cms_booking_migration}
+    password: ${CMS_BOOKING_FLYWAY_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+server:
+  port: 8083
+
+cms:
+  create:
+    ingress:
+      enabled: true

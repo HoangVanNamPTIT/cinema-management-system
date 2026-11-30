@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frame Cinema | Technical Demo Center</title>
+  <link rel="stylesheet" href="/center.css">
+  <script type="module" src="/center.js"></script>
+</head>
+<body>
+  <main>
+    <header><div><h1>Technical Demo Center</h1><p>Frame Cinema · Docker Compose cục bộ</p></div>
+      <a href="http://127.0.0.1:8088/">Mở Frame Cinema</a></header>
+    <section aria-labelledby="service-title">
+      <div class="bar"><h2 id="service-title">Trạng thái dịch vụ</h2><button id="refresh" type="button">Làm mới trạng thái</button></div>
+      <ul id="services" aria-label="Dịch vụ Compose"><li>Đang kiểm tra…</li></ul>
+    </section>
+    <section aria-labelledby="scenario-title">
+      <h2 id="scenario-title">Chọn kịch bản</h2>
+      <p id="notice" role="status"></p>
+      <div id="scenarios"></div>
+    </section>
+    <section id="presentation" aria-labelledby="presentation-title" hidden>
+      <div class="bar"><h2 id="presentation-title"></h2><button id="run" type="button">Chạy kịch bản</button></div>
+      <dl id="notes"></dl>
+      <details><summary>Mã nguồn liên quan</summary><ul id="sources"></ul></details>
+    </section>
+    <section aria-labelledby="result-title">
+      <h2 id="result-title">Kết quả trực tiếp</h2>
+      <p id="placeholder">Chưa có kết quả. Bấm Chạy kịch bản để thu thập bằng chứng thực tế.</p>
+      <div id="result" hidden>
+        <p id="result-status" role="status"></p>
+        <dl><dt>Phản hồi của probe</dt><dd id="actual"></dd><dt>Thời điểm chạy</dt><dd id="started"></dd>
+          <dt>Kết luận</dt><dd id="conclusion"></dd></dl>
+        <details open><summary>Bằng chứng thực tế từ lần chạy</summary><pre id="evidence"></pre></details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

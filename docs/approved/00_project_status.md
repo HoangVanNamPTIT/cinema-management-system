@@ -497,3 +497,22 @@ User explicitly approved conditional handoff of 07.A. Branch status: Closed with
 ## Latest authoritative disposition — 7.3 closure (2026-11-27)
 
 IP-DEC01–110 and FPR01–06 Approved. 7.3.1–7.3.6 Planning Completed with Conditions. 45 packages Planning Approved, zero Authorized. See 07_implementation_planning.md (condensed register; detailed package dependencies and individual decision wording partially unavailable). All 16 blockers, IRA-DEP01–22, SIC01–10, restrictions and gates retained; zero fully resolved. TC-CO-DEC20–24 Pending Approval unchanged. 07.A Closed with Conditional Handoff. G7-01 Passed Controlled Planning Only; Full Release Gate Not Passed; Codex Authorization Not Granted. No new PASS, code, WBS or scheduling. Critical Schedule Risk retained. 7.4–7.6 and phase 8 Not Started. Next checkpoint 7.4 only on explicit user instruction. Earlier status/resume statements historical.
+
+
+## 07B implementation design amendment — Approved (2026-11-28)
+
+The owner approved FIX-DEC01–11 and authorized their integration into the existing INC01 r2 execution. See [07B implementation design amendment](07B_implementation_design_amendment.md). The amendment supplies scoped Java entry points and packages, database mapping and collation rules, migration conventions, separate database accounts and privileges, and dependency-blocked review ordering. Retain historical source limitations, unresolved field/contract rules, and all unaffected governance and technical clauses. The prior source baseline remains 8d58b51279627310a59c72c05a802cbed315e723, with 07B applied as an overlay. Resume from d41784e under per-slice SIC01–10. Review may occur at a partial dependency-blocked checkpoint. INC02 and merge require separate owner authorization. Approval of the amendment does not itself supply runtime verification or accept d41784e.
+
+## FIX-DEC12?14 ? Approved (2026-11-28)
+
+The owner approved pagination default 20/max 100, room limits 26 rows/30 columns/500 seats, and VND caps of 10,000,000 per ticket and 60,000,000 per order with checked signed int64 arithmetic. See [07B FIX-05](07B_implementation_design_amendment.md#fix-05--mvp-input-limits-approved-2026-11-28). The owner resumed the existing autonomous INC01?INC06 MVP authorization. No merge, extra scope or acceptance is implied.
+
+**FIX-DEC15 (Owner approved).** APID-452 / CS07: initial DRAFT-to-PUBLISHED preserves scheduleVersion; repeated PUBLISHED with idle guard is a no-op preserving version and timestamps. Actual schedule edits retain approved versioning. C01 exposes the current authoritative version.
+
+FIX-DEC16 owner approved the CREATE-only absent-operation abort under TC-CO/BK13/CS09/CS12/WRK03. Exact protocol in 07B. Runtime gates and POST CREATE activation remain pending. UPDATE/CANCEL restrictions retained.
+
+Owner disposition 2026-11-29: BLK-C01 closed for CREATE-only under FIX-DEC16 at b267ae0. UPDATE/CANCEL restrictions and POST CREATE activation gate remain in force.
+
+FIX-DEC17 (owner approved 2026-11-29). API-CS-INT-02 checks the persisted CREATE owner before immutable context comparison and replay. A different owner receives CS_SHOWTIME_NOT_FOUND 404, mapped by Booking to BK_SHOWTIME_NOT_FOUND 404, with no owner details. Same-owner context mismatch remains CS_COORDINATION_CONTEXT_MISMATCH 409. The concealment response is not evidence of operation absence and cannot trigger abort. Existing fences, terminal replay and recovery remain in force.
+
+FIX-DEC18 (owner approved). API-CS-INT-02 successful submit includes admissionDisposition NEW or REPLAY from committed CS08. Status reads omit it. Booking maps validated BOOKING_CREATED to 201 for NEW and 200 for REPLAY, with durable known pending 202 and uncertain results 503. Absence, retry and timeout never establish NEW.

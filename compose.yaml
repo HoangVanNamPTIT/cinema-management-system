@@ -1,0 +1,186 @@
+x-java: &java
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "bash", "/app/java-health.sh"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+    start_period: 30s
+  logging: &bounded-logs
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  environment: &java-env
+    CMS_JWT_PUBLIC_KEY_PATH: /run/cms/public.pem
+    MANAGEMENT_SERVER_PORT: "8090"
+    MANAGEMENT_SERVER_ADDRESS: 127.0.0.1
+    MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,metrics
+    MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+    MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: "readinessState,db"
+    SPRING_MAIN_LOG_STARTUP_INFO: "true"
+    DEBUG: "false"
+    LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
+  volumes:
+    - type: bind
+      source: "${CMS_JWT_PUBLIC_KEY_PATH:?Set CMS_JWT_PUBLIC_KEY_PATH}"
+      target: /run/cms/public.pem
+      read_only: true
+      bind:
+        create_host_path: false
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+    restart: unless-stopped
+    logging: *bounded-logs
+    ports:
+      - "127.0.0.1:8088:80"
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mysql:
+    image: mysql:8.4.13.1@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
+    restart: unless-stopped
+    logging: *bounded-logs
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}"
+      MYSQL_ROOT_HOST: localhost
+      CMS_USER_DB_PASSWORD: "${CMS_USER_DB_PASSWORD:?Set CMS_USER_DB_PASSWORD}"
+      CMS_USER_FLYWAY_PASSWORD: "${CMS_USER_FLYWAY_PASSWORD:?Set CMS_USER_FLYWAY_PASSWORD}"
+      CMS_CINEMA_DB_PASSWORD: "${CMS_CINEMA_DB_PASSWORD:?Set CMS_CINEMA_DB_PASSWORD}"
+      CMS_CINEMA_FLYWAY_PASSWORD: "${CMS_CINEMA_FLYWAY_PASSWORD:?Set CMS_CINEMA_FLYWAY_PASSWORD}"
+      CMS_BOOKING_DB_PASSWORD: "${CMS_BOOKING_DB_PASSWORD:?Set CMS_BOOKING_DB_PASSWORD}"
+      CMS_BOOKING_FLYWAY_PASSWORD: "${CMS_BOOKING_FLYWAY_PASSWORD:?Set CMS_BOOKING_FLYWAY_PASSWORD}"
+      CMS_PAYMENT_DB_PASSWORD: "${CMS_PAYMENT_DB_PASSWORD:?Set CMS_PAYMENT_DB_PASSWORD}"
+      CMS_PAYMENT_FLYWAY_PASSWORD: "${CMS_PAYMENT_FLYWAY_PASSWORD:?Set CMS_PAYMENT_FLYWAY_PASSWORD}"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./deploy/mysql/10-provision.sh:/docker-entrypoint-initdb.d/10-provision.sh:ro
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /var/lib/mysql/.cms-provisioned && test \"$$(MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysql --protocol=socket -uroot -Nse 'SELECT @@skip_networking')\" = 0"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api-gateway:
+    <<: *java
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { MODULE: api-gateway }
+    networks: [edge, app]
+    environment:
+      <<: *java-env
+      MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: readinessState
+      CMS_GATEWAY_USER_URL: "http://user-service:8081"
+      CMS_GATEWAY_CINEMA_URL: "http://cinema-service:8082"
+      CMS_GATEWAY_BOOKING_URL: "http://booking-service:8083"
+      CMS_GATEWAY_PAYMENT_URL: "http://payment-service:8084"
+
+  user-service:
+    <<: *java
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { MODULE: user-service }
+    networks: [app, db]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *java-env
+      CMS_USER_DB_URL: "jdbc:mysql://mysql:3306/user_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      CMS_USER_DB_PASSWORD: "${CMS_USER_DB_PASSWORD:?Set CMS_USER_DB_PASSWORD}"
+      CMS_USER_FLYWAY_PASSWORD: "${CMS_USER_FLYWAY_PASSWORD:?Set CMS_USER_FLYWAY_PASSWORD}"
+      CMS_USER_JWT_PRIVATE_KEY_PATH: "/run/cms/private.pem"
+      CMS_USER_ADMIN_EMAIL: "${CMS_USER_ADMIN_EMAIL:?Set CMS_USER_ADMIN_EMAIL}"
+      CMS_USER_ADMIN_PASSWORD: "${CMS_USER_ADMIN_PASSWORD:?Set CMS_USER_ADMIN_PASSWORD}"
+      CMS_USER_ADMIN_FULL_NAME: "${CMS_USER_ADMIN_FULL_NAME:?Set CMS_USER_ADMIN_FULL_NAME}"
+    volumes:
+      - type: bind
+        source: "${CMS_JWT_PUBLIC_KEY_PATH:?Set CMS_JWT_PUBLIC_KEY_PATH}"
+        target: /run/cms/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CMS_USER_JWT_PRIVATE_KEY_PATH:?Set CMS_USER_JWT_PRIVATE_KEY_PATH}"
+        target: /run/cms/private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+
+  cinema-service:
+    <<: *java
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { MODULE: cinema-service }
+    networks: [app, db]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *java-env
+      CMS_CINEMA_DB_URL: "jdbc:mysql://mysql:3306/cinema_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      CMS_CINEMA_DB_PASSWORD: "${CMS_CINEMA_DB_PASSWORD:?Set CMS_CINEMA_DB_PASSWORD}"
+      CMS_CINEMA_FLYWAY_PASSWORD: "${CMS_CINEMA_FLYWAY_PASSWORD:?Set CMS_CINEMA_FLYWAY_PASSWORD}"
+      CMS_SVC_BOOKING_TO_CINEMA_TOKEN: "${CMS_SVC_BOOKING_TO_CINEMA_TOKEN:?Set CMS_SVC_BOOKING_TO_CINEMA_TOKEN}"
+      CMS_SVC_CINEMA_TO_BOOKING_TOKEN: "${CMS_SVC_CINEMA_TO_BOOKING_TOKEN:?Set CMS_SVC_CINEMA_TO_BOOKING_TOKEN}"
+      CMS_CINEMA_BOOKING_URL: "http://booking-service:8083"
+
+  booking-service:
+    <<: *java
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { MODULE: booking-service }
+    networks: [app, db]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *java-env
+      CMS_BOOKING_DB_URL: "jdbc:mysql://mysql:3306/booking_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      CMS_BOOKING_DB_PASSWORD: "${CMS_BOOKING_DB_PASSWORD:?Set CMS_BOOKING_DB_PASSWORD}"
+      CMS_BOOKING_FLYWAY_PASSWORD: "${CMS_BOOKING_FLYWAY_PASSWORD:?Set CMS_BOOKING_FLYWAY_PASSWORD}"
+      CMS_SVC_BOOKING_TO_CINEMA_TOKEN: "${CMS_SVC_BOOKING_TO_CINEMA_TOKEN:?Set CMS_SVC_BOOKING_TO_CINEMA_TOKEN}"
+      CMS_SVC_CINEMA_TO_BOOKING_TOKEN: "${CMS_SVC_CINEMA_TO_BOOKING_TOKEN:?Set CMS_SVC_CINEMA_TO_BOOKING_TOKEN}"
+      CMS_SVC_BOOKING_TO_PAYMENT_TOKEN: "${CMS_SVC_BOOKING_TO_PAYMENT_TOKEN:?Set CMS_SVC_BOOKING_TO_PAYMENT_TOKEN}"
+      CMS_BOOKING_CINEMA_URL: "http://cinema-service:8082"
+      CMS_BOOKING_PAYMENT_URL: "http://payment-service:8084"
+
+  payment-service:
+    <<: *java
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { MODULE: payment-service }
+    networks: [app, db]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *java-env
+      CMS_PAYMENT_DB_URL: "jdbc:mysql://mysql:3306/payment_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      CMS_PAYMENT_DB_PASSWORD: "${CMS_PAYMENT_DB_PASSWORD:?Set CMS_PAYMENT_DB_PASSWORD}"
+      CMS_PAYMENT_FLYWAY_PASSWORD: "${CMS_PAYMENT_FLYWAY_PASSWORD:?Set CMS_PAYMENT_FLYWAY_PASSWORD}"
+      CMS_SVC_BOOKING_TO_PAYMENT_TOKEN: "${CMS_SVC_BOOKING_TO_PAYMENT_TOKEN:?Set CMS_SVC_BOOKING_TO_PAYMENT_TOKEN}"
+
+networks:
+  edge:
+  app:
+    internal: true
+  db:
+    internal: true
+
+volumes:
+  mysql-data:

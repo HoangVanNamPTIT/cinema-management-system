@@ -3486,7 +3486,7 @@ paths:
       x-api-id: API-CS-ADM-10
       operationId: createRoom
       summary: createRoom
-      description: 'CS-04 atomic room and seats; capacity limits pending; no Location required. Preserve approved baseline
+      description: 'CS-04 atomic room and seats within FIX-DEC13 limits; no Location required. Preserve approved baseline
         and outstanding blockers; see 6.5.md.
 
 
@@ -6100,8 +6100,8 @@ paths:
       x-api-id: API-CS-ADM-16
       operationId: publishShowtime
       summary: publishShowtime
-      description: 'CS-07 revalidate; APID-452 no version increase conditional. Revalidate visibility, layout, release date,
-        future start and overlap; DRAFT and idle guard. Repeated PUBLISHED with idle guard is no-op. Preserve approved baseline
+      description: 'CS-07 revalidate; FIX-DEC15/APID-452: initial publication preserves scheduleVersion. Revalidate visibility, layout, release date,
+        future start and overlap; DRAFT and idle guard. Repeated PUBLISHED with idle guard preserves version and timestamps. Preserve approved baseline
         and outstanding blockers; see 6.5.md.
 
 
@@ -6850,7 +6850,7 @@ paths:
       x-api-id: API-CS-INT-01
       operationId: getBookingContext
       summary: getBookingContext
-      description: 'Advisory consistent snapshot; existing ineligible 200 false; no version promotion. Advisory only, not
+      description: 'Advisory consistent snapshot; existing ineligible 200 false; return the current authoritative scheduleVersion under FIX-DEC15. Advisory only, not
         admission; no inventory guarantee. Preserve approved baseline and outstanding blockers; see 6.5.md.
 
 
@@ -7116,7 +7116,7 @@ paths:
       x-api-id: API-CS-INT-02
       operationId: submitBookingOperation
       summary: submitBookingOperation
-      description: 'API-AM-01/02; existing operation first; same immutable context; durable REJECTED/ABORTED HTTP 200; guard
+      description: 'API-AM-01/02; existing operation first; FIX-DEC17 different owner returns CS_SHOWTIME_NOT_FOUND without owner details; same owner requires immutable context; durable REJECTED/ABORTED HTTP 200; guard
         busy no tombstone; D38 BK-02 conditional; no locks over HTTP. Preserve approved baseline and outstanding blockers;
         see 6.5.md.
 
@@ -7148,12 +7148,17 @@ paths:
                   properties:
                     operationType:
                       const: CREATE_BOOKING
+                    admissionDisposition:
+                      type: string
+                      enum: [NEW, REPLAY]
+                  required: [admissionDisposition]
               examples:
                 processing:
                   value:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: IN_PROGRESS
                     scheduleVersion: 1
                     fencingToken: 1
@@ -7163,6 +7168,7 @@ paths:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: COMPLETED
                     scheduleVersion: 1
                     fencingToken: 1
@@ -7174,6 +7180,7 @@ paths:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: REJECTED
                     scheduleVersion: 1
                     fencingToken: 1
@@ -7185,6 +7192,7 @@ paths:
                     operationId: 550e8400-e29b-41d4-a716-446655440000
                     showtimeId: 1
                     operationType: CREATE_BOOKING
+                    admissionDisposition: NEW
                     operationState: ABORTED
                     scheduleVersion: 1
                     fencingToken: 1
@@ -7519,7 +7527,7 @@ paths:
       operationId: getCoordinationOperation
       summary: getCoordinationOperation
       description: 'Booking service scope; 404 observation only; external ownership enforced by Booking. Canonical terminal
-        result is historical; 404 is observation, not proof of nonacceptance. Preserve approved baseline and outstanding blockers;
+        result is historical; 404 is observation, not proof of nonacceptance. FIX-DEC16 reconciles CREATE through WRK03 and releases the guard only on matched durable terminal evidence. Preserve approved baseline and outstanding blockers;
         see 6.5.md.
 
 
@@ -8118,6 +8126,7 @@ components:
       - updatedAt
     CreateRoomRequest:
       type: object
+      description: rowCount multiplied by columnCount must not exceed 500 seats.
       properties:
         name:
           type: string
@@ -8128,12 +8137,12 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
       required:
       - name
       - rowCount
@@ -8141,6 +8150,7 @@ components:
       additionalProperties: false
     UpdateRoomRequest:
       type: object
+      description: rowCount multiplied by columnCount must not exceed 500 seats.
       properties:
         name:
           type: string
@@ -8151,12 +8161,12 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
       required:
       - name
       - rowCount
@@ -8179,17 +8189,17 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
         totalSeats:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 500
         createdAt:
           type: string
           format: date-time
@@ -8256,17 +8266,17 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
         totalSeats:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 500
         seats:
           type: array
           items:
@@ -8299,7 +8309,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
       required:
       - movieId
       - roomId
@@ -8327,7 +8337,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
       required:
       - movieId
       - roomId
@@ -8360,7 +8370,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
         movieTitle:
           type: string
           maxLength: 255
@@ -8411,7 +8421,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
         movieTitle:
           type: string
           maxLength: 255
@@ -8561,7 +8571,7 @@ components:
           type: integer
           format: int64
           minimum: 1
-          maximum: 9223372036854775807
+          maximum: 10000000
         movieTitle:
           type: string
           maxLength: 255
@@ -8580,12 +8590,12 @@ components:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 26
         columnCount:
           type: integer
           format: int32
           minimum: 1
-          maximum: 2147483647
+          maximum: 30
         bookingEligible:
           type: boolean
         physicalSeats:

@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 500
+            response-timeout: 5s
+            pool:
+              max-idle-time: 10s
+              eviction-interval: 5s
+server:
+  port: 8080

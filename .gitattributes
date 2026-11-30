@@ -1,5 +1,8 @@
 [attr]project-source -text !eol -crlf -filter -ident !working-tree-encoding
 
+/deploy/mysql/*.sh text eol=lf
+/deploy/java-health.sh text eol=lf
+
 /AGENTS.md project-source
 /docs/approved/00_project_status.md project-source
 /docs/approved/01_project_overview.md project-source
