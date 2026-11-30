@@ -1,0 +1,4 @@
+cms:
+  update:
+    ingress:
+      enabled: true

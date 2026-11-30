@@ -447,3 +447,30 @@ PASS for the targeted CREATE transport, breaker and response mapping package tes
 Inventory deployment privilege UNVERIFIED. The disposable Booking runtime account had non-grantable DELETE only on `booking_db.showtime_seats`, with no global or schema DELETE. The checkout has no deployment provisioning artifact and the environment exposes no deployment database or runtime account to inspect. No deployment grants changed.
 
 PASS at 09:27 ICT on signed Gateway and real Cinema/Booking HTTP with disposable MySQL 8.4. Incomplete 404s caused zero Booking admissions and retained the Cinema guard for UPDATE and CANCEL. Genuine ProblemDetail 404s enabled same-operation resend; CANCEL completed and replayed as 200. CREATE-first (BK02 delivery held), CANCEL-first and UPDATE-first all rejected competing admission with 409 and no competing ledger row. The first reverse CREATE fixture expected immediate 200 without Booking inventory; it was corrected to explicitly hold BK02 and verify the durable CREATE guard. Command `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/inc01/probe-update-review.ps1`, artifacts `.tmp/inc01/fix12-14/update-review-results.txt` and `update-review-proxy.log`. Human effort and total automated elapsed Unknown.
+
+### UPDATE development activation and WBS audit (2026-11-30 ICT)
+
+Base f411575, controlled baseline 8d58b51 with FIX-DEC26–30. Owner approved development default only. Cinema's dev profile enables the existing UPDATE adapter. The ingress flag was unset in both runs. Built with `mvnw.cmd -B -ntp -pl cinema-service -DskipTests package` from backend. Ran `powershell -NoProfile -ExecutionPolicy Bypass -File .tmp/inc01/probe-update-dev.ps1` against signed Gateway and disposable MySQL 8.4. PASS. Non-dev ADMIN 403 with zero ledger writes, anonymous 401, dev CUSTOMER 403, dev ADMIN no-op 200 preserving version/timestamp, cross-room actual 202 followed by durable completion, synchronized version 8, replaced seat and released guard. Artifacts `.tmp/inc01/fix12-14/update-dev-{package.log,results.txt,gateway.log,proxy.log}`. Reused prior fault and restart evidence. Deployment account DELETE verification deferred to mandatory XSP-IP11. Human effort and total automated elapsed Unknown.
+
+#### Progress across the 45 WBS packages
+
+Counted packages whose mandatory development implementation is backed by existing evidence, for fresh schemas and the approved feature scope. This progress count does not imply package acceptance or release readiness. Explicit package acceptance located for XSP-IP01. Optional and deferred work is excluded from the numerator criteria; all 45 approved package IDs remain in the denominator. Cross-service verification is grouped with backend. The audit reused this evidence file, EXECUTION_STATE, the WBS dictionary and the tracked tree.
+
+| Area | Evidence-backed development progress | Package IDs counted |
+| --- | ---: | --- |
+| Backend and integration | 34/42 (81.0%) | USR-IP01–05; CIN-IP01/02/04–08; BKG-IP01–11; PAY-IP01–05; XSP-IP01–04/06/07 |
+| Frontend | 0/2 (0%) | None |
+| Deployment | 0/1 (0%) | None |
+| Total | 34/45 (75.6%) | 11 packages remain |
+
+| Remaining packages | Remaining work |
+| --- | --- |
+| CIN-IP03 | Room layout/history closure and legacy history disposition where applicable. Keep rename-only scope. |
+| USR-IP06, CIN-IP09, BKG-IP12, PAY-IP06 | Reconcile mandatory service verification against native evidence and complete uncovered persistence, concurrency, recovery and security criteria. |
+| XSP-IP05, XSP-IP08 | Complete remaining workflow budget/classification and cross-worker consistency checks. Preserve the single Booking instance constraint. |
+| XSP-IP09 | Customer SPA/auth foundation, catalog/showtimes, booking, payment recovery, orders/tickets/profile. |
+| XSP-IP10 | Admin navigation/guards, catalog/rooms, showtimes and user/order/payment screens. |
+| XSP-IP11 | Compose, owned MySQL provisioning and runtime grant inspection, NGINX and observability. Verify deployed Booking inventory DELETE is table-scoped before deployment activation. |
+| XSP-IP12 | Browser/system E2E, security, fault/concurrency, performance, contract/traceability and acceptance evidence. Reuse the verified CREATE-to-ticket path. |
+
+Next candidate XSP-IP09-T01, frontend compatibility and SPA/auth foundation. Exact frontend engine/peer compatibility and the applicable SIC gates remain to be established before execution. The audit does not close prior provenance or contract verification conditions.
