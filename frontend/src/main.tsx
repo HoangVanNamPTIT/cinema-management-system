@@ -15,6 +15,7 @@ import { AdminPortal, adminSections } from './admin/AdminPortal';
 import { MovieAdminEditor, MoviesAdmin } from './admin/MoviesAdmin';
 import { GenresAdmin } from './admin/GenresAdmin';
 import { RoomsAdmin } from './admin/RoomsAdmin';
+import { ShowtimesAdmin } from './admin/ShowtimesAdmin';
 import './styles.css';
 
 function Protected({ admin, booking, children }: { admin?: boolean; booking?: boolean; children: ReactNode }) {
@@ -63,7 +64,8 @@ function App() {
             <Route path="movies/:movieId" element={<MovieAdminEditor />} />
             <Route path="genres" element={<GenresAdmin />} />
             <Route path="rooms" element={<RoomsAdmin />} />
-            {adminSections.slice(3).map(([path, title]) => <Route key={path} path={path} element={<h1>{title}</h1>} />)}
+            <Route path="showtimes" element={<ShowtimesAdmin />} />
+            {adminSections.slice(4).map(([path, title]) => <Route key={path} path={path} element={<h1>{title}</h1>} />)}
             <Route path="*" element={<><h1>Page not found</h1><Link to="/admin">Administration home</Link></>} />
           </Route>
           <Route path="*" element={<section className="auth-card"><h1>Page not found</h1><Link to={home}>Go home</Link></section>} />
