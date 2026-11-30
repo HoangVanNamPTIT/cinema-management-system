@@ -10,6 +10,7 @@ import { MoviePage } from './catalog/MoviePage';
 import { BookingPage } from './booking/BookingPage';
 import { BookingAttempts } from './booking/attempts';
 import { PaymentPage } from './payment/PaymentPage';
+import { OrderPage, OrdersPage, ProfilePage } from './account/AccountPages';
 import './styles.css';
 
 function Protected({ admin, booking, children }: { admin?: boolean; booking?: boolean; children: ReactNode }) {
@@ -43,7 +44,11 @@ function App() {
         <Link to="/movies">Cinema Management System</Link>
         <nav aria-label="Main navigation">
           <Link to="/movies">Movies</Link>
-          <Link to={home}>{session ? (session.user.role === 'ADMIN' ? 'Administration' : 'Account') : 'Sign in'}</Link>
+          {session ? <>
+            <Link to="/orders">Orders</Link>
+            <Link to="/account">Profile</Link>
+            {session.user.role === 'ADMIN' && <Link to="/admin">Administration</Link>}
+          </> : <Link to="/login">Sign in</Link>}
         </nav>
       </header>
       <main>
@@ -53,9 +58,11 @@ function App() {
           <Route path="/movies/:movieId" element={<MoviePage />} />
           <Route path="/showtimes/:showtimeId/seats" element={<Protected booking><BookingPage /></Protected>} />
           <Route path="/orders/:orderId/payment" element={<Protected booking><PaymentPage /></Protected>} />
+          <Route path="/orders" element={<Protected booking><OrdersPage /></Protected>} />
+          <Route path="/orders/:orderId" element={<Protected booking><OrderPage /></Protected>} />
           <Route path="/login" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="login" action="login" />} />
           <Route path="/register" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="register" action="register" />} />
-          <Route path="/account" element={<Protected><Account /></Protected>} />
+          <Route path="/account" element={<Protected booking><ProfilePage /></Protected>} />
           <Route path="/admin" element={<Protected admin><Account admin /></Protected>} />
           <Route path="*" element={<section className="auth-card"><h1>Page not found</h1><Link to={home}>Go home</Link></section>} />
         </Routes>

@@ -123,6 +123,7 @@ function Receipt({ order }: { order: Order }) {
           {seconds > 0 ? ` ${Math.floor(seconds / 60)}m ${seconds % 60}s remaining.` : ' The deadline has passed.'}</p>
       )}
       <p><Link to={`/orders/${order.id}/payment`}>{order.status === 'PENDING_PAYMENT' ? 'Continue to payment' : 'View payment status'}</Link></p>
+      <p><Link to={`/orders/${order.id}`}>Order details</Link></p>
       <Link to="/movies">Browse movies</Link>
     </section>
   );

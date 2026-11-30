@@ -29,3 +29,8 @@
 .seat:disabled { cursor: default; }
 .prices { display: grid; grid-template-columns: max-content max-content; gap: .35rem 1rem; }
 .prices dd { margin: 0; font-weight: 650; }
+.orders { list-style: none; padding: 0; }
+.orders li { border-bottom: 1px solid #d6e0dc; padding: .85rem 0; }
+.orders p { margin: .35rem 0; }
+.orderPages { display: flex; align-items: center; gap: .75rem; }
+.panel dd { overflow-wrap: anywhere; }

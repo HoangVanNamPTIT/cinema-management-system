@@ -90,7 +90,7 @@ function Payment({ id, owner, token }: { id: string; owner: string; token: strin
   );
 }
 
-function ConfirmedTicket({ id, token }: { id: string; token: string }) {
+export function ConfirmedTicket({ id, token }: { id: string; token: string }) {
   const load = useCallback((signal: AbortSignal) => readTicket(id, token, signal), [id, token]);
   const { result, retry } = useCatalogQuery(load);
   return (

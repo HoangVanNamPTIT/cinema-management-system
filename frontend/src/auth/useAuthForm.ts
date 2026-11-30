@@ -6,7 +6,7 @@ import { useSession } from './session';
 
 export function requestedBookingPath(state: unknown) {
   const target = typeof state === 'object' && state !== null && 'bookingPath' in state ? state.bookingPath : undefined;
-  return typeof target === 'string' && /^\/(?:showtimes\/[1-9]\d{0,18}\/seats|orders\/[1-9]\d{0,18}\/payment)$/.test(target)
+  return typeof target === 'string' && /^\/(?:account|showtimes\/[1-9]\d{0,18}\/seats|orders(?:\/[1-9]\d{0,18}(?:\/payment)?)?)$/.test(target)
     ? target : undefined;
 }
 
