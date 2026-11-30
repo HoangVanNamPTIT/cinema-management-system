@@ -50,3 +50,10 @@ export function useBookingAttempt(owner: string, showtime: string) {
     send: (request: Request, token: string, replay: boolean) => store.send(scope, request, token, replay),
   };
 }
+
+export function useBookingReceipt(owner: string, orderId: string) {
+  const store = useContext(Attempts);
+  return Object.entries(store?.entries ?? {}).some(([scope, attempt]) =>
+    scope.startsWith(`cms.booking:${owner}:`) && attempt.result.kind === 'order'
+      && String(attempt.result.order.id) === orderId && attempt.result.order.status === 'PENDING_PAYMENT');
+}

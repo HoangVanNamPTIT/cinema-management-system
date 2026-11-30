@@ -9,6 +9,7 @@ import { CatalogPage } from './catalog/CatalogPage';
 import { MoviePage } from './catalog/MoviePage';
 import { BookingPage } from './booking/BookingPage';
 import { BookingAttempts } from './booking/attempts';
+import { PaymentPage } from './payment/PaymentPage';
 import './styles.css';
 
 function Protected({ admin, booking, children }: { admin?: boolean; booking?: boolean; children: ReactNode }) {
@@ -51,6 +52,7 @@ function App() {
           <Route path="/movies" element={<CatalogPage />} />
           <Route path="/movies/:movieId" element={<MoviePage />} />
           <Route path="/showtimes/:showtimeId/seats" element={<Protected booking><BookingPage /></Protected>} />
+          <Route path="/orders/:orderId/payment" element={<Protected booking><PaymentPage /></Protected>} />
           <Route path="/login" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="login" action="login" />} />
           <Route path="/register" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="register" action="register" />} />
           <Route path="/account" element={<Protected><Account /></Protected>} />

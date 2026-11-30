@@ -29,7 +29,7 @@ export type Order = {
 export type Request = { key: string; showtimeId: string; seats: string[] };
 export type BookingResult = { kind: 'order'; order: Order } | { kind: 'processing' | 'unknown' | 'rejected'; message: string };
 
-const api = axios.create({
+export const bookingApi = axios.create({
   baseURL: '/api/v1',
   allowAbsoluteUrls: false,
   timeout: 10_000,
@@ -49,7 +49,7 @@ export function bookingBody(showtimeId: string, seats: string[]) {
 }
 
 export async function getLayout(id: string, token: string, signal: AbortSignal) {
-  const { data } = await api.get<Layout>(`/showtimes/${id}/seats`, {
+  const { data } = await bookingApi.get<Layout>(`/showtimes/${id}/seats`, {
     headers: { Authorization: `Bearer ${token}` },
     signal,
   });
@@ -60,7 +60,7 @@ export async function getLayout(id: string, token: string, signal: AbortSignal) 
 export async function submitBooking(request: Request, token: string, replay: boolean): Promise<BookingResult> {
   const unknown: BookingResult = { kind: 'unknown', message: 'The booking outcome is unknown. Check this request again before making another booking.' };
   try {
-    const { data, status } = await api.post<Order & { operationId?: string; operationStatus?: string }>(
+    const { data, status } = await bookingApi.post<Order & { operationId?: string; operationStatus?: string }>(
       '/booking-orders', bookingBody(request.showtimeId, request.seats), {
         headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': request.key, 'Content-Type': 'application/json' },
       });
