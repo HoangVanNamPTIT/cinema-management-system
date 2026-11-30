@@ -14,8 +14,9 @@ const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', d
 const time = (value: string | null) => value ? local.format(new Date(value)) : '—';
 const status = (value: string) => value.toLowerCase().replaceAll('_', ' ');
 
-function MonitorList<T>({ title, read, render }: {
+function MonitorList<T>({ title, columns, read, render }: {
   title: string;
+  columns: string[];
   read: (token: string, page: number, signal: AbortSignal) => Promise<{ content: T[]; totalPages: number | bigint }>;
   render: (item: T) => ReactNode;
 }) {
@@ -28,7 +29,12 @@ function MonitorList<T>({ title, read, render }: {
   return <>
     <h1>{title}</h1>
     {!result ? <p role="status">Loading…</p> : result.value ? <>
-      {result.value.content.length ? <ul className={styles.records}>{result.value.content.map(render)}</ul> : <p>No records on this page.</p>}
+      {result.value.content.length ? <div className={styles.tableScroll}>
+        <table className={styles.table} aria-label={title}>
+          <thead><tr>{columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+          <tbody>{result.value.content.map(render)}</tbody>
+        </table>
+      </div> : <p>No records on this page.</p>}
       {(page > 0 || page + 1 < result.value.totalPages) && <nav className={styles.actions} aria-label={`${title} pages`}>
         <button disabled={!page} onClick={() => change({ page: String(page - 1) })}>Previous</button>
         <span>Page {page + 1}</span>
@@ -39,27 +45,34 @@ function MonitorList<T>({ title, read, render }: {
 }
 
 export function UsersAdmin() {
-  return <MonitorList title="Users" read={adminUsers} render={user => <li key={String(user.id)}>
-    <strong>{user.fullName}</strong>
-    <span>{user.email} · {user.role === 'ADMIN' ? 'Administrator' : 'Customer'} · User #{String(user.id)}</span>
-    <span>Registered {time(user.createdAt)}</span>
-  </li>} />;
+  return <MonitorList title="Users" columns={['Name', 'Email', 'Role', 'Registered']} read={adminUsers}
+    render={user => <tr key={String(user.id)}>
+      <th scope="row">{user.fullName}</th>
+      <td>{user.email}</td>
+      <td>{user.role === 'ADMIN' ? 'Administrator' : 'Customer'}</td>
+      <td>{time(user.createdAt)}</td>
+    </tr>} />;
 }
 
 export function OrdersAdmin() {
-  return <MonitorList title="Orders" read={adminOrders} render={order => <li key={String(order.id)}>
-    <Link to={String(order.id)}>Order #{String(order.id)} · {order.movieTitle}</Link>
-    <span>{status(order.status)} · User #{String(order.userId)} · {order.seatCount} seats · {money.format(order.totalAmount)}</span>
-    <span>{order.roomName} · {time(order.showtimeStart)}</span>
-  </li>} />;
+  return <MonitorList title="Orders" columns={['Order', 'Status', 'Seats', 'Total', 'Showtime']} read={adminOrders}
+    render={order => <tr key={String(order.id)}>
+      <th scope="row"><Link to={String(order.id)}>#{String(order.id)} · {order.movieTitle}</Link></th>
+      <td><span className={styles.badge} data-status={order.status}>{status(order.status)}</span></td>
+      <td>{order.seatCount}</td>
+      <td>{money.format(order.totalAmount)}</td>
+      <td>{order.roomName} · {time(order.showtimeStart)}</td>
+    </tr>} />;
 }
 
 export function PaymentsAdmin() {
-  return <MonitorList title="Payments" read={adminTransactions} render={payment => <li key={payment.id}>
-    <Link to={payment.id}>{payment.id}</Link>
-    <span>Order #{String(payment.orderId)} · {status(payment.status)} · {money.format(payment.amount)}</span>
-    <span>Accepted {time(payment.acceptedAt)}</span>
-  </li>} />;
+  return <MonitorList title="Payments" columns={['Order', 'Status', 'Amount', 'Accepted']} read={adminTransactions}
+    render={payment => <tr key={payment.id}>
+      <th scope="row"><Link to={payment.id}>Order #{String(payment.orderId)}</Link></th>
+      <td><span className={styles.badge} data-status={payment.status}>{status(payment.status)}</span></td>
+      <td>{money.format(payment.amount)}</td>
+      <td>{time(payment.acceptedAt)}</td>
+    </tr>} />;
 }
 
 function ReadError({ retry, message = 'This information could not be loaded.' }: { retry: () => void; message?: string }) {

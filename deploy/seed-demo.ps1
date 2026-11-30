@@ -40,40 +40,83 @@ foreach ($customer in @(@('one','Demo Customer One','DEMO_CUSTOMER_ONE_PASSWORD'
 
 $genres = @{}
 foreach ($genre in (Request GET '/admin/genres')) { $genres[$genre.name] = $genre }
-$movies = @()
-foreach ($entry in @(@('Drama','The Lantern Road'),@('Adventure','Beyond the Delta'),@('Comedy','The Midnight Matinee'))) {
-    $genre, $title = $entry
+$catalog = @(
+    @('lantern-road','Drama','The Lantern Road',95,'A projectionist returns to her riverside hometown and finds a reel that changes everything she remembers.'),
+    @('beyond-delta','Adventure','Beyond the Delta',95,'Two estranged siblings navigate the Mekong on a stolen map and a borrowed boat.'),
+    @('midnight-matinee','Comedy','The Midnight Matinee',95,'A night crew has one screening to save a neighborhood cinema from closing.'),
+    @('last-signal','Sci-Fi','Last Signal',108,'A coastal radio operator receives a distress call dated twenty years in the future.'),
+    @('paper-moons','Romance','Paper Moons',104,'A bookbinder and an architect trade letters while rebuilding a flood-damaged library.'),
+    @('rainline','Thriller','Rainline',112,'A train dispatcher must identify a passenger who vanished between two stations.'),
+    @('cloud-garden','Animation','The Cloud Garden',89,'A young gardener follows a fallen seed to a city growing above the clouds.'),
+    @('along-tide','Documentary','Along the Tide',92,'Three fishing families record a year of change along the central coast.'),
+    @('glass-city','Mystery','Glass City',116,'A photographer spots the same stranger reflected in every frame of an unfinished exhibition.'),
+    @('summer-orbit','Family','Summer Orbit',99,'A team of school friends builds a backyard observatory during the longest summer of their lives.')
+)
+$movies = foreach ($entry in $catalog) {
+    $slug, $genre, $title, $duration, $description = $entry
     if (!$genres.ContainsKey($genre)) { $genres[$genre] = Request POST '/admin/genres' @{ name=$genre } }
     $found = (Request GET ('/admin/movies?keyword=' + [uri]::EscapeDataString($title))).content |
         Where-Object title -CEQ $title | Select-Object -First 1
+    $poster = "/assets/posters/$slug.jpg"
     if (!$found) {
         $found = Request POST '/admin/movies' @{
-            title=$title; durationMinutes=95; releaseDate='2024-01-01'; genreIds=@($genres[$genre].id)
+            title=$title; durationMinutes=$duration; releaseDate='2024-01-01'; genreIds=@($genres[$genre].id)
+            description=$description; posterUrl=$poster
         }
+    } elseif (!$found.posterUrl -or !$found.description) {
+        $detail = Request GET "/admin/movies/$($found.id)"
+        $payload = @{
+            title=$detail.title; durationMinutes=$detail.durationMinutes; releaseDate=$detail.releaseDate
+            genreIds=@($detail.genres | ForEach-Object { $_.id })
+            description=$detail.description; posterUrl=$detail.posterUrl
+        }
+        if (!$payload.description) { $payload.description = $description }
+        if (!$payload.posterUrl) { $payload.posterUrl = $poster }
+        $found = Request PUT "/admin/movies/$($found.id)" $payload
     }
-    $movies += $found
+    $found
 }
+
 $existingRooms = @{}
 foreach ($room in (Request GET '/admin/rooms')) { $existingRooms[$room.name] = $room }
-$rooms = @()
-foreach ($name in 'Demo Screen One','Demo Screen Two') {
-    $room = $existingRooms[$name]
-    if (!$room) { $room = Request POST '/admin/rooms' @{ name=$name; rowCount=4; columnCount=6 } }
-    $rooms += $room
+$rooms = foreach ($name in 'Demo Aurora','Demo Horizon') {
+    if ($existingRooms[$name]) { $existingRooms[$name] }
+    else { Request POST '/admin/rooms' @{ name=$name; rowCount=5; columnCount=8 } }
 }
-for ($day = 1; $day -le 2; $day++) {
-    $date = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(7)).AddDays($day).ToString('yyyy-MM-dd')
-    for ($slot = 0; $slot -lt 2; $slot++) {
-        $room = $rooms[$slot]
-        $movie = $movies[($day - 1 + $slot) % 3]
-        $start = "${date}T$((11 + $slot).ToString('00')):00:00Z"
-        $show = (Request GET "/admin/showtimes?roomId=$($room.id)&date=$date").content |
-            Where-Object { $_.movieId -eq $movie.id -and [DateTimeOffset]$_.startTime -eq [DateTimeOffset]$start -and $_.status -ne 'CANCELLED' } |
-            Select-Object -First 1
-        if (!$show) {
-            $show = Request POST '/admin/showtimes' @{ movieId=$movie.id; roomId=$room.id; startTime=$start; ticketPrice=120000 }
+$now = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(7))
+$published = 0
+for ($day = 0; $day -lt 7; $day++) {
+    $date = $now.AddDays($day).ToString('yyyy-MM-dd')
+    for ($screen = 0; $screen -lt $rooms.Count; $screen++) {
+        $room = $rooms[$screen]
+        $existing = @((Request GET "/admin/showtimes?roomId=$($room.id)&date=$date&size=100").content)
+        for ($slot = 0; $slot -lt 5; $slot++) {
+            $hour = (9 + 3 * $slot).ToString('00')
+            $start = [DateTimeOffset]::Parse("${date}T${hour}:00:00+07:00")
+            if ($start -le $now.AddMinutes(5)) { continue }
+            $movie = $movies[$screen * 5 + $slot]
+            if ($movie.isVisible -eq $false) { continue }
+            $end = $start.AddMinutes($movie.durationMinutes)
+            $matching = @($existing | Where-Object {
+                $_.movieId -eq $movie.id -and [DateTimeOffset]$_.startTime -eq $start
+            })
+            $show = $matching | Where-Object { $_.status -in 'DRAFT','PUBLISHED' } | Select-Object -First 1
+            if (!$show -and $matching.Count) { continue }
+            if (!$show) {
+                $collision = $existing | Where-Object {
+                    $_.status -in 'DRAFT','PUBLISHED' -and
+                    [DateTimeOffset]$_.startTime -lt $end -and [DateTimeOffset]$_.endTime -gt $start
+                } | Select-Object -First 1
+                if ($collision) { Write-Warning "Preserved existing screening in $($room.name) at $start"; continue }
+                $show = Request POST '/admin/showtimes' @{
+                    movieId=$movie.id; roomId=$room.id; startTime=$start.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss'Z'")
+                    ticketPrice=95000 + 10000 * $screen + 5000 * $slot
+                }
+                $existing += $show
+            }
+            if ($show.status -eq 'DRAFT') { $show = Request POST "/admin/showtimes/$($show.id)/publish" }
+            if ($show.status -eq 'PUBLISHED') { $published++ }
         }
-        if ($show.status -eq 'DRAFT') { Request POST "/admin/showtimes/$($show.id)/publish" | Out-Null }
     }
 }
-Write-Output 'Demo data ready at http://127.0.0.1:8088'
+Write-Output "Demo catalog: $($movies.Count) movies, $($rooms.Count) rooms, $published upcoming published screenings."

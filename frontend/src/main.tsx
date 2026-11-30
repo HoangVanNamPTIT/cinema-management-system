@@ -11,7 +11,7 @@ import { BookingPage } from './booking/BookingPage';
 import { BookingAttempts } from './booking/attempts';
 import { PaymentPage } from './payment/PaymentPage';
 import { OrderPage, OrdersPage, ProfilePage } from './account/AccountPages';
-import { AdminPortal } from './admin/AdminPortal';
+import { AdminHome, AdminPortal } from './admin/AdminPortal';
 import { MovieAdminEditor, MoviesAdmin } from './admin/MoviesAdmin';
 import { GenresAdmin } from './admin/GenresAdmin';
 import { RoomsAdmin } from './admin/RoomsAdmin';
@@ -36,7 +36,7 @@ function App() {
   return (
     <>
       <header className="site-header">
-        <Link to="/movies">Cinema Management System</Link>
+        <Link to="/movies"><span aria-hidden="true">◈</span> Frame Cinema</Link>
         <nav aria-label="Main navigation">
           <Link to="/movies">Movies</Link>
           {session ? <>
@@ -59,7 +59,7 @@ function App() {
           <Route path="/register" element={session ? <Navigate to={afterAuth} replace /> : <AuthPage key="register" action="register" />} />
           <Route path="/account" element={<Protected booking><ProfilePage /></Protected>} />
           <Route path="/admin" element={<Protected admin><AdminPortal /></Protected>}>
-            <Route index element={<h1>Administration</h1>} />
+            <Route index element={<AdminHome />} />
             <Route path="movies" element={<MoviesAdmin />} />
             <Route path="movies/new" element={<MovieAdminEditor />} />
             <Route path="movies/:movieId" element={<MovieAdminEditor />} />
@@ -82,7 +82,7 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <ConfigProvider theme={{ token: { colorPrimary: '#244842', borderRadius: 8 } }}>
+  <ConfigProvider theme={{ token: { colorPrimary: '#8b4533', borderRadius: 8 } }}>
     <BrowserRouter><SessionProvider><BookingAttempts><App /></BookingAttempts></SessionProvider></BrowserRouter>
   </ConfigProvider>,
 );

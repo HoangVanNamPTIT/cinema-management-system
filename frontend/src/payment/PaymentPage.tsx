@@ -94,10 +94,14 @@ export function ConfirmedTicket({ id, token }: { id: string; token: string }) {
   const load = useCallback((signal: AbortSignal) => readTicket(id, token, signal), [id, token]);
   const { result, retry } = useCatalogQuery(load);
   return (
-    <section aria-labelledby="payment-confirmed">
+    <section className={styles.ticket} aria-labelledby="payment-confirmed">
       <h2 id="payment-confirmed">Order confirmed</h2>
       {!result ? <p role="status">Checking ticket…</p> : result.value ? (
-        <p>{result.value.valid ? 'Valid ticket' : 'Ticket is not valid'} · {result.value.ticketCode} · {result.value.seatCodes.join(', ')}</p>
+        <dl className={styles.prices}>
+          <dt>Status</dt><dd>{result.value.valid ? 'Valid ticket' : 'Ticket is not valid'}</dd>
+          <dt>Ticket code</dt><dd>{result.value.ticketCode}</dd>
+          <dt>Seats</dt><dd>{result.value.seatCodes.join(', ')}</dd>
+        </dl>
       ) : <p role="alert">Ticket status could not be verified. <button onClick={retry}>Check ticket again</button></p>}
     </section>
   );

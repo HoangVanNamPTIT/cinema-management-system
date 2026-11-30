@@ -34,3 +34,17 @@
 .orders p { margin: .35rem 0; }
 .orderPages { display: flex; align-items: center; gap: .75rem; }
 .panel dd { overflow-wrap: anywhere; }
+
+.panel { background: var(--surface); border-color: var(--line); }
+.panel a { color: var(--accent); }
+.primary, .seat[aria-pressed='true'] { background: var(--accent); color: #24171a; }
+.legend { display: flex; flex-wrap: wrap; gap: .6rem 1.15rem; list-style: none; padding: 0; color: var(--muted); }
+.legend li::before { display: inline-block; content: ''; width: .7em; height: .7em; border-radius: .2em; margin-right: .4em; background: #eef6ef; }
+.legend [data-state='Selected']::before { background: var(--accent); }
+.legend [data-state='Held']::before { background: #f8ecd4; }
+.legend [data-state='Booked']::before { background: #a8b1b0; }
+.screen { text-align: center; color: var(--muted); border-top: 3px solid var(--accent); border-radius: 50%; padding-top: .45rem; }
+.seats { margin: auto; }
+.orders li { border-color: var(--line); }
+.ticket { padding: 1rem 1.25rem; border: 1px dashed var(--accent); border-radius: 12px; margin: 1.25rem 0; }
+.panel select { padding: .55rem; border-radius: .4rem; margin: .3rem; }

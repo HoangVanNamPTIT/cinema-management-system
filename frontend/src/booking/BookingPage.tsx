@@ -68,7 +68,10 @@ function SeatSelection({ id, owner, token }: { id: string; owner: string; token:
       {layout && (
         <>
           {!layout.bookingEligible && <p role="status">Booking is closed for this showtime.</p>}
-          <p className={styles.legend}>Available · Selected · Held · Booked</p>
+          <ul className={styles.legend} aria-label="Seat states">
+            {['Available', 'Selected', 'Held', 'Booked'].map(state => <li key={state} data-state={state}>{state}</li>)}
+          </ul>
+          <p className={styles.screen}>Screen</p>
           <div className={styles.scroll}>
             <div className={styles.seats} style={{ gridTemplateColumns: `repeat(${layout.columnCount}, minmax(2.75rem, 1fr))` }}>
               {layout.seats.map(seat => {
@@ -87,7 +90,9 @@ function SeatSelection({ id, owner, token }: { id: string; owner: string; token:
               })}
             </div>
           </div>
-          <p aria-live="polite">{selected.length} of 6 seats selected</p>
+          <p aria-live="polite">{selected.length} of 6 seats selected
+            {selected.length > 0 && <> · {layout.seats.filter(seat => selected.includes(String(seat.id))).map(seat => seat.seatCode).join(', ')}</>}
+          </p>
           <dl className={styles.prices}>
             <dt>Price per seat</dt><dd>{price.format(layout.ticketPrice)}</dd>
             <dt>Estimated total</dt><dd>{price.format(layout.ticketPrice * selected.length)}</dd>

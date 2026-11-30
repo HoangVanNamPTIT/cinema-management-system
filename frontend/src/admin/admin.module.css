@@ -33,3 +33,28 @@
   .portal { grid-template-columns: 1fr; }
   .sidebar nav { display: flex; flex-wrap: wrap; }
 }
+
+.portal { max-width: 90rem; align-items: start; color-scheme: light; color: #291e28; }
+.sidebar { background: #2d222e; border-color: #523e52; color-scheme: dark; }
+.title, .sidebar nav a { color: #f5e8ef; }
+.sidebar nav a:hover { background: #493449; }
+.sidebar nav a[aria-current='page'] { background: #ffb588; color: #251a21; font-weight: 650; }
+.sidebar button { color: #fff; background: transparent; border: 1px solid #92788d; border-radius: 6px; padding: .5rem .75rem; cursor: pointer; }
+.content { padding: clamp(1rem, 3vw, 2rem); }
+.content a { color: #783b2b; }
+.content input, .content textarea, .content select, .content button { border: 1px solid #a99aa5; border-radius: 6px; padding: .4rem .65rem; }
+.content button { cursor: pointer; }
+.content button:disabled { cursor: default; }
+.records > li { border-color: #e2d9e0; }
+.dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin-top: 1rem; }
+.dashboard section { display: grid; gap: .45rem; padding: 1rem; border-radius: 8px; background: #f5eff3; }
+.dashboard h2 { margin: 0 0 .35rem; }
+.dashboard a { padding: .45rem 0; }
+.badge { display: inline-block; padding: .15rem .5rem; border-radius: 999px; background: #eee7ee; color: #513d50; font-weight: 650; }
+.badge:is([data-status='SUCCESS'], [data-status='CONFIRMED']) { background: #dcf2e6; color: #24563d; }
+.badge:is([data-status='FAILED'], [data-status='CANCELLED'], [data-status='EXPIRED']) { background: #f6e2e1; color: #7c322b; }
+.tableScroll { overflow-x: auto; margin: 1rem 0; }
+.table { width: 100%; min-width: 34rem; border-collapse: collapse; text-align: left; }
+.table thead { color: #5a4657; background: #f5eff3; }
+.table :is(th, td) { padding: .8rem; border-bottom: 1px solid #e2d9e0; }
+.table tbody th { font-weight: 600; }

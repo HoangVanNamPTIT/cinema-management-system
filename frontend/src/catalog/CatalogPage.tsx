@@ -44,8 +44,19 @@ export function CatalogPage() {
     if (field.reportValidity()) setSearch(query(value, classification, 0));
   }
 
+  const featured = !keyword && !classification && page === 0
+    ? result?.value?.content.find(movie => movie.classification === 'NOW_SHOWING' && movie.posterUrl) : undefined;
   return (
     <section className={styles.catalog} aria-labelledby="catalog-title">
+      {featured && <div className={styles.hero}>
+        <Poster movie={featured} />
+        <div>
+          <span className={styles.status}>Now showing</span>
+          <h2>{featured.title}</h2>
+          <p>{featured.genres.map(genre => genre.name).join(', ')} · {featured.durationMinutes} min</p>
+          <Link className={styles.primary} to={`/movies/${featured.id}`}>Find showtimes</Link>
+        </div>
+      </div>}
       <h1 id="catalog-title">Movies</h1>
       <form className={styles.search} role="search" onSubmit={submit} key={keyword}>
         <label className={styles.searchLabel}>Movie title

@@ -22,3 +22,18 @@ export function AdminPortal() {
     </div>
   );
 }
+
+
+export function AdminHome() {
+  return <>
+    <h1>Administration</h1>
+    <div className={styles.dashboard}>
+      <section><h2>Cinema operations</h2>
+        {adminSections.slice(0, 4).map(([path, title]) => <Link key={path} to={path}>{title}</Link>)}
+      </section>
+      <section><h2>Customer activity</h2>
+        {adminSections.slice(4).map(([path, title]) => <Link key={path} to={path}>{title}</Link>)}
+      </section>
+    </div>
+  </>;
+}

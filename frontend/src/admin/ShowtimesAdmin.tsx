@@ -148,7 +148,7 @@ function AdminSchedule({ owner, token }: { owner: string; token: string }) {
             {(row.status === 'CANCELLED' || row.coordinationStatus === 'CANCEL_IN_PROGRESS') &&
               <Link to={`/admin/showtimes/${id}/confirmed-orders`}>Confirmed orders</Link>}
             {row.status !== 'CANCELLED' && <div className={styles.actions}>
-              <button disabled={!eligible || !references.result?.value} onClick={() => { setConfirm(undefined); setEditing(row); }}>Edit</button>
+              {import.meta.env.VITE_DEMO_SHOWTIME_UPDATE !== 'disabled' && <button disabled={!eligible || !references.result?.value} onClick={() => { setConfirm(undefined); setEditing(row); }}>Edit</button>}
               {row.status === 'DRAFT' && <button disabled={!eligible} onClick={() => { setEditing(undefined); setConfirm({ row, action: 'publish' }); }}>Publish</button>}
               <button disabled={!eligible} onClick={() => { setEditing(undefined); setConfirm({ row, action: 'cancel' }); }}>Cancel showtime</button>
             </div>}

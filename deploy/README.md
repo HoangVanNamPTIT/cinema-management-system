@@ -24,7 +24,7 @@ docker compose --env-file .tmp/demo/demo.env -p cms-demo up -d --build --wait
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy/seed-demo.ps1
 ```
 
-Browse [http://127.0.0.1:8088](http://127.0.0.1:8088). Use `admin@cms-demo.example`, `customer-one@cms-demo.example` or `customer-two@cms-demo.example` and the corresponding locally generated password in `.tmp/demo/demo.env`. Keep that file and its keys private. The seed creates four screenings for the next two Vietnam business dates and reuses existing matching records.
+Browse [http://127.0.0.1:8088](http://127.0.0.1:8088). Use `admin@cms-demo.example`, `customer-one@cms-demo.example` or `customer-two@cms-demo.example` and the corresponding locally generated password in `.tmp/demo/demo.env`. Keep that file and its keys private. The seed maintains a seven-date Vietnam schedule for ten films in two demo rooms. It reuses existing records and preserves cancellations. See [Demo guide](../docs/DEMO_GUIDE.md) for browser and technical demonstrations.
 
 ```powershell
 # Shutdown, retaining data

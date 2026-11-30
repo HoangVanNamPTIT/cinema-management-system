@@ -4,7 +4,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --engine-strict
 COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
 COPY frontend/src ./src
-RUN npm run build
+COPY frontend/public ./public
+RUN VITE_DEMO_SHOWTIME_UPDATE=disabled npm run build
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
