@@ -1,0 +1,7 @@
+**
+!deploy/
+!deploy/backend.Dockerfile
+!backend/
+!backend/*/
+!backend/*/target/
+!backend/*/target/*-0.1.0.jar
