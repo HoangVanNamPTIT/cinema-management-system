@@ -1,0 +1,36 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #182b28;
+  background: #f3f6f4;
+}
+
+body { margin: 0; }
+
+header {
+  padding: 1.1rem clamp(1rem, 5vw, 4rem);
+  background: #142e29;
+}
+
+header a {
+  color: #fff;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+main { padding: clamp(1rem, 6vh, 4rem) 1rem; }
+
+.auth-card {
+  box-sizing: border-box;
+  display: grid;
+  gap: 1rem;
+  max-width: 27rem;
+  margin: auto;
+  padding: clamp(1.25rem, 5vw, 2rem);
+  background: #fff;
+  border: 1px solid #d6e0dc;
+  border-radius: 12px;
+}
+
+h1 { margin: 0; font-size: 1.7rem; }
+.auth-card p { margin: 0; }
+.auth-card a { color: #244842; }
