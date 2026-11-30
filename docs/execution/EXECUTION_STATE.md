@@ -328,3 +328,11 @@ SIC01 REF-01–06 in REF-DEMO-01-R1, WBS paused at 37/45. SIC02 clean feature br
 ### REF-DEMO-01 checkpoint
 
 REF-01?06 implemented and verified within the criteria recorded in [demo evidence](../evidence/demo/ref-demo-01.md). Operational demonstration remains running at http://127.0.0.1:8088. Native breaker transition test passed; live Compose breaker transitions were not executed. Result revision is this checkpoint's commit on PR #2. Owner acceptance pending and no next WBS candidate activated. WBS remains paused at 37/45.
+
+## REF-DEMO-02 ? In Progress
+
+SIC01 REF-DEMO-02-R1 enumerated scope; SIC02 clean 847ed3e and prior approved contracts/evidence; SIC03 UI only for existing product behavior and separate local runner; SIC04 deployed REF-DEMO-01 fixtures and probes available; SIC05 breaker metric ownership must be verified before fault injection; SIC06 no schema/API changes; SIC07 semantic links, RBAC, idempotency, local-only fixed actions and disabled demo UPDATE; SIC08 targeted build, browser and real probe verification; SIC09 owner-approved file/action boundary; SIC10 effective for independently eligible UI, standalone runner, existing scenarios and documentation. No WBS execution.
+
+### REF-DEMO-02 checkpoint
+
+Implemented and browser-verified customer/admin action consistency and the standalone Technical Demo Center, with six successful technical scenarios and the restoration control. Live CB01 transitions and fail-fast metrics are Blocked: the registry meter remained unchanged across a successful protected Booking call. Backend observability wiring requires owner authorization outside REF-DEMO-02-R1. No outage induced. [Evidence](../evidence/demo/ref-demo-02.md). Result revision is this checkpoint's commit. Product and demo center running. Owner acceptance pending. WBS remains paused at 37/45.

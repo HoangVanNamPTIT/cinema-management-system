@@ -69,3 +69,7 @@ h1, h2 { letter-spacing: -.035em; }
 .auth-card { color-scheme: light; color: #241d23; }
 .auth-card a { color: #7b392e; }
 :focus-visible { outline: 3px solid #d17953; outline-offset: 3px; }
+
+
+a.ant-btn-primary { color: #fff; }
+[role='alert'] .ant-btn { margin-inline-start: .4rem; }

@@ -22,3 +22,16 @@ Open [Frame Cinema](http://127.0.0.1:8088) after Compose reports healthy. The se
 | Distributed showtime cancellation | Run `node deploy/check-demo-scenarios.mjs cancellation`. The probe creates tomorrow's 06:00 fixture in Demo Aurora, publishes it, places a pending order, cancels through the Admin API and checks that the public showtime disappears and the order becomes cancelled. | The cancelled fixture stays in history. If interrupted, find the 06:00 screening in Admin Showtimes, cancel it and refresh until coordination settles. Keep this fixture slot free before retrying. |
 
 To check the fixture and Gateway-to-Booking inventory route without placing an order, run `node deploy/check-demo-scenarios.mjs inventory`. Management health is private. For instance, run `docker compose --env-file .tmp/demo/demo.env -p cms-demo exec -T booking-service bash /app/java-health.sh /actuator/health/liveness`. Current execution evidence is in the [refinement result](evidence/demo/ref-demo-01.md).
+
+## Technical Demo Center
+
+With the healthy seeded demo running, launch the separate local runner from the repository root:
+
+```powershell
+. F:/cms-dev/cms-shell.ps1
+node deploy/demo-center.mjs
+```
+
+Open [Technical Demo Center](http://127.0.0.1:8099). Run one scenario at a time and inspect its expected result, observed result and projected request/response evidence. The center uses the same persistent `cms-demo` project and existing probes. Payment creates a confirmed demo order, while pending orders from the concurrency and idempotency probes are released. **Restore Compose services** starts existing services and waits for health using the same volume.
+
+The Circuit Breaker button checks the private CB01 metrics against a live booking inventory request. In this baseline it reports the observability blocker. The live state sequence requires the real runtime breaker to publish those metrics. Stop the runner with Ctrl+C to leave Compose running. See the [Vietnamese presentation guide](demo/trinh-bay-ky-thuat.md).

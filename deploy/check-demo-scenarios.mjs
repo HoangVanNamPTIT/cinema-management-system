@@ -18,7 +18,18 @@ async function request(path, { token, body, key, method = body ? 'POST' : 'GET' 
   });
   const text = await response.text();
   const data = text ? JSON.parse(text) : {};
-  return { status: response.status, data, correlation: response.headers.get('x-correlation-id') };
+  const correlation = response.headers.get('x-correlation-id');
+  if (path !== '/auth/login') {
+    const evidence = { request: method + ' ' + path, status: response.status, correlation };
+    if (data.code) evidence.code = data.code;
+    if (data.id != null) evidence.id = data.id;
+    if (data.status != null) evidence.state = data.status;
+    if (Array.isArray(data.seats)) evidence.seats = data.seats.length;
+    if (Array.isArray(data.content)) evidence.records = data.content.length;
+    if (Array.isArray(data)) evidence.records = data.length;
+    console.log('EVIDENCE ' + JSON.stringify(evidence));
+  }
+  return { status: response.status, data, correlation };
 }
 function expect(result, status) {
   assert.equal(result.status, status, `${result.data.code ?? 'Unexpected response'} (${result.correlation})`);
@@ -33,7 +44,7 @@ const catalog = expect(await request('/movies?keyword=The%20Lantern%20Road'), 20
 const movie = catalog.find(item => item.title === 'The Lantern Road');
 assert.ok(movie, 'Run the demo seed first');
 const scenario = process.argv[2];
-assert.ok(['concurrency', 'cancellation', 'inventory'].includes(scenario), 'Use concurrency, cancellation or inventory');
+assert.ok(['concurrency', 'idempotency', 'cancellation', 'inventory'].includes(scenario), 'Use concurrency, idempotency, cancellation or inventory');
 const customer = await login('customer-two@cms-demo.example', config.DEMO_CUSTOMER_TWO_PASSWORD);
 const admin = scenario === 'cancellation'
   ? await login(config.CMS_USER_ADMIN_EMAIL, config.CMS_USER_ADMIN_PASSWORD) : undefined;
@@ -97,6 +108,12 @@ try {
       assert.ok([200, 201].includes(replay.status));
       assert.equal(replay.data.id, winner.result.data.id);
       console.log(`PASS one seat winner, loser ${loser.result.data.code}, follow-up BK_SEAT_UNAVAILABLE, same-key order replay; correlations ${winner.result.correlation}, ${loser.result.correlation}, ${replay.correlation}`);
+    } else if (scenario === 'idempotency') {
+      const order = expect(await request('/booking-orders', first), 201);
+      orders.push({ id: order.id, token: customer });
+      const replay = expect(await request('/booking-orders', first), 200);
+      assert.equal(replay.id, order.id);
+      console.log('PASS same key returned original order ' + order.id);
     } else {
       const order = expect(await request('/booking-orders', first), 201);
       orders.push({ id: order.id, token: customer });

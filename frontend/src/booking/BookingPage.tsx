@@ -1,3 +1,5 @@
+import { ActionLink } from '../ActionLink';
+import { Button } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { validId } from '../api/booking';
@@ -59,12 +61,12 @@ function SeatSelection({ id, owner, token }: { id: string; owner: string; token:
       {pending && <p role="status">Submitting your booking…</p>}
       {result && result.kind !== 'sending' && <p role={result.kind === 'processing' ? 'status' : 'alert'}>{result.message}</p>}
       {attempt && unresolved && (
-        <button type="button" className={styles.primary} onClick={() => send(attempt.request, token, true)}>
+        <Button type="primary" onClick={() => send(attempt.request, token, true)}>
           Check booking request
-        </button>
+        </Button>
       )}
       {refreshing && <p role="status">Refreshing seats…</p>}
-      {failed && <p role="alert">Seat availability is unavailable. <button onClick={() => refresh.current()}>Try again</button></p>}
+      {failed && <p role="alert">Seat availability is unavailable. <Button onClick={() => refresh.current()}>Try again</Button></p>}
       {layout && (
         <>
           {!layout.bookingEligible && <p role="status">Booking is closed for this showtime.</p>}
@@ -97,12 +99,12 @@ function SeatSelection({ id, owner, token }: { id: string; owner: string; token:
             <dt>Price per seat</dt><dd>{price.format(layout.ticketPrice)}</dd>
             <dt>Estimated total</dt><dd>{price.format(layout.ticketPrice * selected.length)}</dd>
           </dl>
-          <button type="button" className={styles.primary}
+          <Button type="primary"
             disabled={locked || refreshing || !layout.bookingEligible || selected.length === 0}
             onClick={() => send({ key: crypto.randomUUID(), showtimeId: id,
               seats: [...selected].sort((a, b) => a.length - b.length || a.localeCompare(b)) }, token, false)}>
             Book selected seats
-          </button>
+          </Button>
         </>
       )}
     </section>
@@ -127,7 +129,7 @@ function Receipt({ order }: { order: Order }) {
         <p>Payment deadline <time dateTime={order.expiresAt}>{time.format(new Date(order.expiresAt))}</time> Vietnam time.
           {seconds > 0 ? ` ${Math.floor(seconds / 60)}m ${seconds % 60}s remaining.` : ' The deadline has passed.'}</p>
       )}
-      <p><Link to={`/orders/${order.id}/payment`}>{order.status === 'PENDING_PAYMENT' ? 'Continue to payment' : 'View payment status'}</Link></p>
+      <p><ActionLink primary to={`/orders/${order.id}/payment`}>{order.status === 'PENDING_PAYMENT' ? 'Continue to payment' : 'View payment status'}</ActionLink></p>
       <p><Link to={`/orders/${order.id}`}>Order details</Link></p>
       <Link to="/movies">Browse movies</Link>
     </section>

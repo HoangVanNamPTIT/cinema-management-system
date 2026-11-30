@@ -1,3 +1,5 @@
+import { ActionLink } from '../ActionLink';
+import { Button } from 'antd';
 import { useCallback } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { getMovie, getShowtimes, isNotFound } from '../api/catalog';
@@ -27,7 +29,7 @@ function MovieDetails({ movieId }: { movieId: string }) {
 
   if (!result) return <p role="status" className={styles.catalog}>Loading movie…</p>;
   if (!result.value) return isNotFound(result.error) ? <MissingMovie /> : (
-    <p role="alert" className={styles.catalog}>Movie could not be loaded. <button onClick={retry}>Try again</button></p>
+    <p role="alert" className={styles.catalog}>Movie could not be loaded. <Button onClick={retry}>Try again</Button></p>
   );
   const movie = result.value;
   return (
@@ -92,12 +94,12 @@ function Showtimes({ movieId }: { movieId: string }) {
                   {' – '}<time dateTime={show.endTime}>{clock.format(new Date(show.endTime))}</time></strong>
                 <span>{show.roomName}</span>
                 <span>{price.format(show.ticketPrice)}</span>
-                {show.bookingEligible ? <Link to={`/showtimes/${show.id}/seats`}>Choose seats</Link>
+                {show.bookingEligible ? <ActionLink primary to={`/showtimes/${show.id}/seats`}>Choose seats</ActionLink>
                   : <span>Booking closed</span>}
               </li>
             ))}
           </ul>
-          : <p role="alert">Showtimes could not be loaded. <button onClick={retry}>Try again</button></p>}
+          : <p role="alert">Showtimes could not be loaded. <Button onClick={retry}>Try again</Button></p>}
     </section>
   );
 }

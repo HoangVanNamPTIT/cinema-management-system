@@ -1,3 +1,5 @@
+import { ActionLink } from '../ActionLink';
+import { Button } from 'antd';
 import { useCallback } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -54,7 +56,7 @@ export function CatalogPage() {
           <span className={styles.status}>Now showing</span>
           <h2>{featured.title}</h2>
           <p>{featured.genres.map(genre => genre.name).join(', ')} · {featured.durationMinutes} min</p>
-          <Link className={styles.primary} to={`/movies/${featured.id}`}>Find showtimes</Link>
+          <ActionLink primary to={`/movies/${featured.id}`}>Find showtimes</ActionLink>
         </div>
       </div>}
       <h1 id="catalog-title">Movies</h1>
@@ -63,7 +65,7 @@ export function CatalogPage() {
           <input type="search" name="keyword" defaultValue={keyword} placeholder="Search by title"
             onInput={event => event.currentTarget.setCustomValidity('')} />
         </label>
-        <button className={styles.primary} type="submit">Search</button>
+        <Button type="primary" htmlType="submit">Search</Button>
       </form>
       <nav className={styles.filters} aria-label="Movie classification">
         {(['', 'NOW_SHOWING', 'COMING_SOON'] as const).map(value => (
@@ -99,7 +101,7 @@ export function CatalogPage() {
               )}
             </nav>
           )}
-        </> : <p role="alert">Movies could not be loaded. <button onClick={retry}>Try again</button></p>}
+        </> : <p role="alert">Movies could not be loaded. <Button onClick={retry}>Try again</Button></p>}
     </section>
   );
 }

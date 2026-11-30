@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import { useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -36,9 +37,9 @@ function MonitorList<T>({ title, columns, read, render }: {
         </table>
       </div> : <p>No records on this page.</p>}
       {(page > 0 || page + 1 < result.value.totalPages) && <nav className={styles.actions} aria-label={`${title} pages`}>
-        <button disabled={!page} onClick={() => change({ page: String(page - 1) })}>Previous</button>
+        <Button disabled={!page} onClick={() => change({ page: String(page - 1) })}>Previous</Button>
         <span>Page {page + 1}</span>
-        <button disabled={page + 1 >= result.value.totalPages} onClick={() => change({ page: String(page + 1) })}>Next</button>
+        <Button disabled={page + 1 >= result.value.totalPages} onClick={() => change({ page: String(page + 1) })}>Next</Button>
       </nav>}
     </> : <ReadError retry={retry} />}
   </>;
@@ -76,7 +77,7 @@ export function PaymentsAdmin() {
 }
 
 function ReadError({ retry, message = 'This information could not be loaded.' }: { retry: () => void; message?: string }) {
-  return <p role="alert">{message} <button onClick={retry}>Refresh</button></p>;
+  return <p role="alert">{message} <Button onClick={retry}>Refresh</Button></p>;
 }
 
 export function OrderAdminDetail() {
@@ -141,7 +142,7 @@ export function ConfirmedOrdersAdmin() {
     <h1>Confirmed orders</h1>
     {valid && <p>Showtime #{showtimeId}</p>}
     {!valid ? <p>Showtime not found.</p> : !result ? <p role="status">Loading…</p> : result.value ? <>
-      <button onClick={retry}>Refresh confirmed orders</button>
+      <Button onClick={retry}>Refresh confirmed orders</Button>
       {result.value.length ? <ul className={styles.records}>{result.value.map(order => <li key={String(order.orderId)}>
         <Link to={`/admin/orders/${order.orderId}`}>Order #{String(order.orderId)}</Link>
         <span>User #{String(order.userId)} · {money.format(order.totalAmount)} · Confirmed {time(order.confirmedAt)}</span>

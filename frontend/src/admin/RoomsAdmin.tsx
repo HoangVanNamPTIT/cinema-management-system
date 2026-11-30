@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import { useCallback, useState } from 'react';
 import { readRoomLayout, readRooms, writeCatalog } from '../api/adminCatalog';
 import type { Room } from '../api/adminCatalog';
@@ -47,8 +48,8 @@ export function RoomsAdmin() {
           <label>Rows <input name="rows" required type="number" min="1" max="26" /></label>
           <label>Columns <input name="columns" required type="number" min="1" max="30" /></label>
         </>}
-        <div className={styles.actions}><button>{editing ? 'Save room name' : 'Create room'}</button>
-          {editing && <button type="button" onClick={() => setEditing(undefined)}>Cancel rename</button>}</div>
+        <div className={styles.actions}><Button type="primary" htmlType="submit">{editing ? 'Save room name' : 'Create room'}</Button>
+          {editing && <Button onClick={() => setEditing(undefined)}>Cancel rename</Button>}</div>
       </fieldset>
     </form>
     {!result ? <p role="status">Loading rooms…</p> : result.value ? (
@@ -56,14 +57,14 @@ export function RoomsAdmin() {
         <li key={String(room.id)}>
           <span>{room.name} · {room.totalSeats} seats</span>
           <div className={styles.actions}>
-            <button disabled={writer.pending} aria-label={`Rename ${room.name}`} onClick={() => setEditing(room)}>Rename</button>
-            <button aria-expanded={layoutId === String(room.id)} aria-label={`View seats for ${room.name}`}
-              onClick={() => setLayoutId(layoutId === String(room.id) ? undefined : String(room.id))}>View seats</button>
+            <Button disabled={writer.pending} aria-label={`Rename ${room.name}`} onClick={() => setEditing(room)}>Rename</Button>
+            <Button aria-expanded={layoutId === String(room.id)} aria-label={`View seats for ${room.name}`}
+              onClick={() => setLayoutId(layoutId === String(room.id) ? undefined : String(room.id))}>View seats</Button>
           </div>
           {layoutId === String(room.id) && <RoomLayout room={room} token={token} />}
         </li>
       ))}</ul> : <p>No rooms found.</p>
-    ) : <p role="alert">Rooms could not be loaded. <button onClick={retry}>Try again</button></p>}
+    ) : <p role="alert">Rooms could not be loaded. <Button onClick={retry}>Try again</Button></p>}
   </>;
 }
 
@@ -77,5 +78,5 @@ function RoomLayout({ room, token }: { room: Room; token: string }) {
         {result.value.seats.map(seat => <li key={String(seat.id)} style={{ gridRow: seat.rowNumber, gridColumn: seat.columnNumber }}>{seat.seatCode}</li>)}
       </ul>
     </div>
-  ) : <p role="alert">Seats could not be loaded. <button onClick={retry}>Try again</button></p>;
+  ) : <p role="alert">Seats could not be loaded. <Button onClick={retry}>Try again</Button></p>;
 }

@@ -1,5 +1,6 @@
+import { ActionLink } from '../ActionLink';
+import { Button } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { readAdminMovies, readRooms } from '../api/adminCatalog';
 import { mutateShowtime, readShowtimes, showtimeFailure } from '../api/adminShowtimes';
 import type { Action, Filters, Schedule, Showtime } from '../api/adminShowtimes';
@@ -126,11 +127,11 @@ function AdminSchedule({ owner, token }: { owner: string; token: string }) {
       <label>Status <select name="status"><option value="">All statuses</option>
         {Object.entries(states).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <button type="submit">Filter showtimes</button>
-      <button type="button" onClick={retry}>Refresh schedule</button>
+      <Button htmlType="submit" type="primary">Filter showtimes</Button>
+      <Button onClick={retry}>Refresh schedule</Button>
     </form>
-    <p><button disabled={locked || !references.result?.value} onClick={() => { setConfirm(undefined); setEditing('new'); }}>Add showtime</button></p>
-    {references.result?.error !== undefined && <p role="alert">Movies or rooms could not be loaded. <button onClick={references.retry}>Try again</button></p>}
+    <p><Button type="primary" disabled={locked || !references.result?.value} onClick={() => { setConfirm(undefined); setEditing('new'); }}>Add showtime</Button></p>
+    {references.result?.error !== undefined && <p role="alert">Movies or rooms could not be loaded. <Button onClick={references.retry}>Try again</Button></p>}
     {editing && references.result?.value && <ScheduleForm key={editing === 'new' ? 'new' : String(editing.id)}
       row={editing === 'new' ? undefined : editing} {...references.result.value} locked={locked}
       close={() => setEditing(undefined)} save={schedule => void send(editing === 'new' ? 'create' : 'update',
@@ -146,26 +147,26 @@ function AdminSchedule({ owner, token }: { owner: string; token: string }) {
             <span>{local.format(new Date(row.startTime))} – {local.format(new Date(row.endTime))} · {vnd.format(row.ticketPrice)}</span>
             <span>{states[row.status]} · Version {String(row.scheduleVersion)}{guards[row.coordinationStatus] ? ` · ${guards[row.coordinationStatus]}` : ''}</span>
             {(row.status === 'CANCELLED' || row.coordinationStatus === 'CANCEL_IN_PROGRESS') &&
-              <Link to={`/admin/showtimes/${id}/confirmed-orders`}>Confirmed orders</Link>}
+              <ActionLink to={`/admin/showtimes/${id}/confirmed-orders`}>Confirmed orders</ActionLink>}
             {row.status !== 'CANCELLED' && <div className={styles.actions}>
-              {import.meta.env.VITE_DEMO_SHOWTIME_UPDATE !== 'disabled' && <button disabled={!eligible || !references.result?.value} onClick={() => { setConfirm(undefined); setEditing(row); }}>Edit</button>}
-              {row.status === 'DRAFT' && <button disabled={!eligible} onClick={() => { setEditing(undefined); setConfirm({ row, action: 'publish' }); }}>Publish</button>}
-              <button disabled={!eligible} onClick={() => { setEditing(undefined); setConfirm({ row, action: 'cancel' }); }}>Cancel showtime</button>
+              {import.meta.env.VITE_DEMO_SHOWTIME_UPDATE !== 'disabled' && <Button disabled={!eligible || !references.result?.value} onClick={() => { setConfirm(undefined); setEditing(row); }}>Edit</Button>}
+              {row.status === 'DRAFT' && <Button disabled={!eligible} onClick={() => { setEditing(undefined); setConfirm({ row, action: 'publish' }); }}>Publish</Button>}
+              <Button disabled={!eligible} onClick={() => { setEditing(undefined); setConfirm({ row, action: 'cancel' }); }} danger>Cancel showtime</Button>
             </div>}
             {confirm?.row.id === row.id && <div className={styles.actions}>
               {confirm.action === 'cancel' && <p>Cancellation closes booking for this showtime.</p>}
-              <button disabled={!eligible} onClick={() => void send(confirm.action, row)}>Confirm {confirm.action}</button>
-              <button onClick={() => setConfirm(undefined)}>Go back</button>
+              <Button type="primary" danger={confirm.action === 'cancel'} disabled={!eligible} onClick={() => void send(confirm.action, row)}>Confirm {confirm.action}</Button>
+              <Button onClick={() => setConfirm(undefined)}>Go back</Button>
             </div>}
           </li>;
         })}
       </ul>}
       {(filters.page > 0 || filters.page + 1 < result.value.totalPages) && <nav className={styles.actions} aria-label="Showtime pages">
-        <button disabled={!filters.page} onClick={() => setFilters({ ...filters, page: filters.page - 1 })}>Previous</button>
+        <Button disabled={!filters.page} onClick={() => setFilters({ ...filters, page: filters.page - 1 })}>Previous</Button>
         <span>Page {filters.page + 1}</span>
-        <button disabled={filters.page + 1 >= result.value.totalPages} onClick={() => setFilters({ ...filters, page: filters.page + 1 })}>Next</button>
+        <Button disabled={filters.page + 1 >= result.value.totalPages} onClick={() => setFilters({ ...filters, page: filters.page + 1 })}>Next</Button>
       </nav>}
-    </> : <p role="alert">Showtimes could not be loaded. <button onClick={retry}>Try again</button></p>}
+    </> : <p role="alert">Showtimes could not be loaded. <Button onClick={retry}>Try again</Button></p>}
   </>;
 }
 
@@ -196,8 +197,8 @@ function ScheduleForm({ row, movies, rooms, locked, close, save }: {
       </select></label>
       <label>Start time (Vietnam) <input name="start" type="datetime-local" step="1" required defaultValue={original} /></label>
       <label>Ticket price (VND) <input name="ticketPrice" type="number" min="1" max="10000000" required defaultValue={row?.ticketPrice} /></label>
-      <div className={styles.actions}><button>{row ? 'Save showtime' : 'Create draft'}</button>
-        <button type="button" onClick={close}>Close form</button></div>
+      <div className={styles.actions}><Button type="primary" htmlType="submit">{row ? 'Save showtime' : 'Create draft'}</Button>
+        <Button onClick={close}>Close form</Button></div>
     </fieldset>
   </form>;
 }

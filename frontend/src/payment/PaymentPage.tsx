@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { validId } from '../api/booking';
@@ -78,12 +79,12 @@ function Payment({ id, owner, token }: { id: string; owner: string; token: strin
             <option value="SUCCESS">Success</option>
             <option value="FAILED">Failure</option>
           </select>{' '}
-          <button className={styles.primary} type="submit">{failure ? 'Retry payment' : 'Start payment'}</button>
+          <Button type="primary" htmlType="submit">{failure ? 'Retry payment' : 'Start payment'}</Button>
         </form>
       )}
       <p>
-        {!terminalOrder && <button type="button" onClick={check} disabled={checking || sending}>Check order status</button>}
-        {readyToReplay && <> <button type="button" onClick={() => void submit()}>Retry same request</button></>}
+        {!terminalOrder && <Button onClick={check} disabled={checking || sending}>Check order status</Button>}
+        {readyToReplay && <> <Button onClick={() => void submit()}>Retry same request</Button></>}
       </p>
       <Link to="/movies">Browse movies</Link>
     </section>
@@ -102,7 +103,7 @@ export function ConfirmedTicket({ id, token }: { id: string; token: string }) {
           <dt>Ticket code</dt><dd>{result.value.ticketCode}</dd>
           <dt>Seats</dt><dd>{result.value.seatCodes.join(', ')}</dd>
         </dl>
-      ) : <p role="alert">Ticket status could not be verified. <button onClick={retry}>Check ticket again</button></p>}
+      ) : <p role="alert">Ticket status could not be verified. <Button onClick={retry}>Check ticket again</Button></p>}
     </section>
   );
 }

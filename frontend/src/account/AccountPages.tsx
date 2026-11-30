@@ -1,3 +1,5 @@
+import { ActionLink } from '../ActionLink';
+import { Button } from 'antd';
 import { useCallback, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { cancelOrder, readOrders, readProfile } from '../api/account';
@@ -32,9 +34,9 @@ export function ProfilePage() {
           <dt>Phone</dt><dd>{profile.phoneNumber ?? 'Not provided'}</dd>
           <dt>Role</dt><dd>{profile.role === 'ADMIN' ? 'Administrator' : 'Customer'}</dd>
         </dl>
-      ) : <p role="alert">Profile could not be loaded. <button onClick={retry}>Try again</button></p>}
+      ) : <p role="alert">Profile could not be loaded. <Button onClick={retry}>Try again</Button></p>}
       <p><Link to="/orders">Your orders</Link></p>
-      <button onClick={() => setSession(null)}>Sign out</button>
+      <Button onClick={() => setSession(null)}>Sign out</Button>
     </section>
   );
 }
@@ -64,13 +66,13 @@ export function OrdersPage() {
           )}
           {(page > 0 || page + 1 < result.value.totalPages) && (
             <nav className={styles.orderPages} aria-label="Order pages">
-              {page > 0 && <button onClick={() => setParams({ page: String(page - 1) })}>Previous</button>}
+              {page > 0 && <Button onClick={() => setParams({ page: String(page - 1) })}>Previous</Button>}
               <span>Page {page + 1}</span>
-              {page + 1 < result.value.totalPages && <button onClick={() => setParams({ page: String(page + 1) })}>Next</button>}
+              {page + 1 < result.value.totalPages && <Button onClick={() => setParams({ page: String(page + 1) })}>Next</Button>}
             </nav>
           )}
         </>
-      ) : <p role="alert">Orders could not be loaded. <button onClick={retry}>Try again</button></p>}
+      ) : <p role="alert">Orders could not be loaded. <Button onClick={retry}>Try again</Button></p>}
     </section>
   );
 }
@@ -126,14 +128,14 @@ function OrderDetail({ id, token, owner }: { id: string; token: string; owner: s
           <p>Total {money.format(order.totalAmount)}</p>
           {order.latestPaymentAttempt && <p>Latest payment: {order.latestPaymentAttempt.status.toLowerCase()}</p>}
           {(order.status === 'PENDING_PAYMENT' || order.status === 'PAYMENT_PROCESSING') &&
-            <p><Link to={`/orders/${id}/payment`}>View payment status</Link></p>}
+            <p><ActionLink primary to={`/orders/${id}/payment`}>View payment status</ActionLink></p>}
           {order.status === 'CONFIRMED' && <ConfirmedTicket id={id} token={token} />}
           {canCancel(order, owner) && (confirming ? (
-            <p><button onClick={() => void cancel()}>Confirm cancellation</button>{' '}
-              <button onClick={() => setConfirming(false)}>Keep order</button></p>
-          ) : <p><button disabled={sending} onClick={() => setConfirming(true)}>Cancel order</button></p>)}
+            <p><Button onClick={() => void cancel()} danger>Confirm cancellation</Button>{' '}
+              <Button onClick={() => setConfirming(false)}>Keep order</Button></p>
+          ) : <p><Button disabled={sending} onClick={() => setConfirming(true)} danger>Cancel order</Button></p>)}
         </>
-      ) : <p role="alert">Order could not be loaded. <button onClick={retry}>Try again</button></p>}
+      ) : <p role="alert">Order could not be loaded. <Button onClick={retry}>Try again</Button></p>}
     </section>
   );
 }

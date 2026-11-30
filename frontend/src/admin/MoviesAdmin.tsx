@@ -1,3 +1,5 @@
+import { ActionLink } from '../ActionLink';
+import { Button } from 'antd';
 import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { validId } from '../api/booking';
@@ -14,7 +16,7 @@ export function MoviesAdmin() {
   const { result, retry } = useCatalogQuery(load);
   return <>
     <h1>Movies</h1>
-    <p><Link to="new">Add movie</Link></p>
+    <p><ActionLink primary to="new">Add movie</ActionLink></p>
     <form className={styles.actions} onSubmit={event => {
       event.preventDefault();
       const field = event.currentTarget.elements.namedItem('keyword') as HTMLInputElement;
@@ -23,7 +25,7 @@ export function MoviesAdmin() {
       if (field.reportValidity()) setSearch({ keyword, page: 0 });
     }}>
       <label>Movie title <input name="keyword" type="search" onInput={event => event.currentTarget.setCustomValidity('')} /></label>
-      <button>Search</button>
+      <Button type="primary" htmlType="submit">Search</Button>
     </form>
     {!result ? <p role="status">Loading movies…</p> : result.value ? <>
       {result.value.content.length ? <ul className={styles.records}>{result.value.content.map(movie => (
@@ -31,11 +33,11 @@ export function MoviesAdmin() {
           <span>{movie.isVisible ? 'Visible' : 'Hidden'} · {movie.durationMinutes} min</span></li>
       ))}</ul> : <p>No movies found.</p>}
       {(search.page > 0 || search.page + 1 < result.value.totalPages) && <nav className={styles.actions} aria-label="Movie pages">
-        <button disabled={!search.page} onClick={() => setSearch({ ...search, page: search.page - 1 })}>Previous</button>
+        <Button disabled={!search.page} onClick={() => setSearch({ ...search, page: search.page - 1 })}>Previous</Button>
         <span>Page {search.page + 1}</span>
-        <button disabled={search.page + 1 >= result.value.totalPages} onClick={() => setSearch({ ...search, page: search.page + 1 })}>Next</button>
+        <Button disabled={search.page + 1 >= result.value.totalPages} onClick={() => setSearch({ ...search, page: search.page + 1 })}>Next</Button>
       </nav>}
-    </> : <p role="alert">Movies could not be loaded. <button onClick={retry}>Try again</button></p>}
+    </> : <p role="alert">Movies could not be loaded. <Button onClick={retry}>Try again</Button></p>}
   </>;
 }
 
@@ -56,7 +58,7 @@ function LoadEditor({ id }: { id?: string }) {
     <p><Link to="/admin/movies">Movies</Link></p>
     <h1>{id ? 'Edit movie' : 'Add movie'}</h1>
     {!result ? <p role="status">Loading movie form…</p> : result.value
-      ? <MovieForm {...result.value} token={token} /> : <p role="alert">The movie form could not be loaded. <button onClick={retry}>Try again</button></p>}
+      ? <MovieForm {...result.value} token={token} /> : <p role="alert">The movie form could not be loaded. <Button onClick={retry}>Try again</Button></p>}
   </>;
 }
 
@@ -67,7 +69,7 @@ function MovieForm({ movie, genres, token }: { movie?: AdminMovie; genres: Genre
   const writer = useCatalogWrite();
   return <>
     <CatalogFeedback {...writer} />
-    {!genres.length && <p><Link to="/admin/genres">Add a genre</Link> before creating a movie.</p>}
+    {!genres.length && <p><ActionLink to="/admin/genres">Add a genre</ActionLink> before creating a movie.</p>}
     {movie && <p>{visible ? 'Visible' : 'Hidden'}</p>}
     {!saved && <form className={styles.form} onSubmit={event => {
       event.preventDefault();
@@ -99,13 +101,13 @@ function MovieForm({ movie, genres, token }: { movie?: AdminMovie; genres: Genre
           {genres.map(genre => <label key={String(genre.id)}><input name="genre" type="checkbox" value={String(genre.id)}
             defaultChecked={movie?.genres.some(item => item.id === genre.id)} /> {genre.name}</label>)}
         </fieldset>
-        <button disabled={!genres.length}>{movie ? 'Save movie' : 'Create movie'}</button>
+        <Button disabled={!genres.length} type="primary" htmlType="submit">{movie ? 'Save movie' : 'Create movie'}</Button>
       </fieldset>
     </form>}
     {movie && visible && (confirming ? <p className={styles.actions}>
-      <button disabled={writer.pending} onClick={() => void writer.save(
-        () => writeCatalog(token, 'post', `movies/${movie.id}/hide`), 'Movie hidden.', () => { setVisible(false); confirm(false); })}>Confirm hide</button>
-      <button onClick={() => confirm(false)}>Keep visible</button>
-    </p> : <p><button disabled={writer.pending} onClick={() => confirm(true)}>Hide movie</button></p>)}
+      <Button disabled={writer.pending} onClick={() => void writer.save(
+        () => writeCatalog(token, 'post', `movies/${movie.id}/hide`), 'Movie hidden.', () => { setVisible(false); confirm(false); })} danger>Confirm hide</Button>
+      <Button onClick={() => confirm(false)}>Keep visible</Button>
+    </p> : <p><Button disabled={writer.pending} onClick={() => confirm(true)} danger>Hide movie</Button></p>)}
   </>;
 }

@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useSession } from '../auth/session';
 import styles from './admin.module.css';
@@ -16,7 +17,7 @@ export function AdminPortal() {
         <nav aria-label="Administration">
           {adminSections.map(([path, title]) => <NavLink key={path} to={path}>{title}</NavLink>)}
         </nav>
-        <button type="button" onClick={() => setSession(null)}>Sign out</button>
+        <Button onClick={() => setSession(null)}>Sign out</Button>
       </aside>
       <section className={styles.content}><Outlet /></section>
     </div>

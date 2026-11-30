@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import { useCallback, useState } from 'react';
 import { readGenres, writeCatalog } from '../api/adminCatalog';
 import type { Genre } from '../api/adminCatalog';
@@ -25,23 +26,23 @@ export function GenresAdmin() {
         editing ? 'Genre saved.' : 'Genre created.', () => { form.reset(); done(); });
     }}>
       <label>Genre name <input name="name" maxLength={100} required defaultValue={editing?.name} /></label>
-      <button disabled={writer.pending}>{editing ? 'Save genre' : 'Add genre'}</button>
-      {editing && <button type="button" onClick={() => setEditing(undefined)}>Cancel edit</button>}
+      <Button disabled={writer.pending} type="primary" htmlType="submit">{editing ? 'Save genre' : 'Add genre'}</Button>
+      {editing && <Button onClick={() => setEditing(undefined)}>Cancel edit</Button>}
     </form>
     {!result ? <p role="status">Loading genres…</p> : result.value ? (
       result.value.length ? <ul className={styles.records}>{result.value.map(genre => (
         <li key={String(genre.id)}>
           <span>{genre.name}</span>
           <div className={styles.actions}>
-            <button disabled={writer.pending} aria-label={`Rename ${genre.name}`} onClick={() => { setEditing(genre); setDeleting(undefined); }}>Rename</button>
+            <Button disabled={writer.pending} aria-label={`Rename ${genre.name}`} onClick={() => { setEditing(genre); setDeleting(undefined); }}>Rename</Button>
             {deleting?.id === genre.id ? <>
-              <button disabled={writer.pending} onClick={() => void writer.save(
-                () => writeCatalog(token, 'delete', `genres/${genre.id}`), 'Genre deleted.', done)}>Confirm delete</button>
-              <button onClick={() => setDeleting(undefined)}>Keep genre</button>
-            </> : <button disabled={writer.pending} aria-label={`Delete ${genre.name}`} onClick={() => setDeleting(genre)}>Delete</button>}
+              <Button disabled={writer.pending} onClick={() => void writer.save(
+                () => writeCatalog(token, 'delete', `genres/${genre.id}`), 'Genre deleted.', done)} danger>Confirm delete</Button>
+              <Button onClick={() => setDeleting(undefined)}>Keep genre</Button>
+            </> : <Button disabled={writer.pending} aria-label={`Delete ${genre.name}`} onClick={() => setDeleting(genre)} danger>Delete</Button>}
           </div>
         </li>
       ))}</ul> : <p>No genres found.</p>
-    ) : <p role="alert">Genres could not be loaded. <button onClick={retry}>Try again</button></p>}
+    ) : <p role="alert">Genres could not be loaded. <Button onClick={retry}>Try again</Button></p>}
   </>;
 }

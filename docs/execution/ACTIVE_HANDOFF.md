@@ -15,3 +15,7 @@ Status: owner resumed MVP delivery across INC01–INC06. r1 expressly accepted b
 ## REF-DEMO-01-R1
 
 Owner approval in the current session authorizes REF-DEMO-01 (REF-01–06) at source and execution baseline 962f99b72ed8f3ed9d7d8f1767d2404f59c1842a. WBS delivery is paused at 37/45. Scope covers bookability, seed, customer and admin UX, demo scripts and deployed verification. Writes are limited to frontend, deploy, targeted backend source/test defects, local .tmp/demo and .tmp/inc01, demo guide, execution state and relevant evidence. Inspection, implementation, targeted tests, builds, Compose, seed, browser, commit and push are authorized. PR #2 stays draft. Preserve host MySQL, persistent data, approved contracts and dependencies. Demo UPDATE stays disabled. No destructive operations, merge or XSP-IP12.
+
+## REF-DEMO-02-R1
+
+Owner authorization at 847ed3ea250c371601219b8c003bd9a39c573992 and the controlled sources. WBS paused at 37/45. Scope: customer/admin action consistency, standalone local demo center and allowlisted scenarios, live breaker observation subject to observable runtime metrics, Vietnamese presentation guide, deployed browser verification. Files: frontend, deploy, demo guide/docs/evidence, active handoff/state and local temporary evidence. Implementation, targeted verification, demo-scoped Compose, builds, commit and push authorized. PR #2 stays draft. Preserve contracts, RBAC, persistent data, host MySQL, disabled showtime UPDATE and dependency/architecture baseline. No arbitrary command or secret exposure.

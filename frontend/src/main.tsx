@@ -82,7 +82,7 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <ConfigProvider theme={{ token: { colorPrimary: '#8b4533', borderRadius: 8 } }}>
+  <ConfigProvider theme={{ token: { colorPrimary: '#8b4533', borderRadius: 8, controlHeight: 36 } }}>
     <BrowserRouter><SessionProvider><BookingAttempts><App /></BookingAttempts></SessionProvider></BrowserRouter>
   </ConfigProvider>,
 );

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frame Cinema | Technical Demo Center</title>
+  <link rel="stylesheet" href="/center.css">
+  <script type="module" src="/center.js"></script>
+</head>
+<body>
+  <main>
+    <header><div><h1>Technical Demo Center</h1><p>Frame Cinema · Local Compose</p></div>
+      <a href="http://127.0.0.1:8088/">Open Frame Cinema</a></header>
+    <section aria-labelledby="service-title">
+      <div class="bar"><h2 id="service-title">Service health</h2><button id="refresh" type="button">Refresh health</button></div>
+      <ul id="services" aria-label="Compose services"><li>Checking services…</li></ul>
+    </section>
+    <section aria-labelledby="scenario-title">
+      <h2 id="scenario-title">Scenarios</h2>
+      <p id="notice" role="status"></p>
+      <div id="scenarios"></div>
+    </section>
+    <section aria-labelledby="result-title">
+      <h2 id="result-title">Latest result</h2>
+      <p id="placeholder">Run a scenario to see its expected result and observed evidence.</p>
+      <div id="result" hidden>
+        <p id="result-status" role="status"></p>
+        <dl><dt>Expected</dt><dd id="expected"></dd><dt>Actual</dt><dd id="actual"></dd><dt>Started</dt><dd id="started"></dd></dl>
+        <details open><summary>Request and response evidence</summary><pre id="evidence"></pre></details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
